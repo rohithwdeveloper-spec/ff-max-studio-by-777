@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CRIMSON MODS // Pro 2D FF &amp; FF MAX Studio</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tactical Esports Fonts: Chakra Petch + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- FF Catalog Decompression (Pako + MsgPack) & Client-Side ZIP Engine (JSZip) -->
+  <script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@msgpack/msgpack@2.8.0/dist.es5+umd/msgpack.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    :root {
+      --obsidian: #070709;
+      --surface: #111116;
+      --crimson: #E6192E;
+      --crimson-glow: rgba(230, 25, 46, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--obsidian);
+      background-image:
+        radial-gradient(ellipse 80% 28% at 50% 0%, rgba(230, 25, 46, 0.14), transparent 70%),
+        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px, 24px 24px;
+      color: #FFFFFF;
+      overflow-x: hidden;
+    }
+
+    .font-hud {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Subtle Chamfered Tactical Accent */
+    .chamfer {
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    }
+
+    /* Compact Catalog Card */
+    .item-card {
+      background: linear-gradient(180deg, #14141B 0%, #0B0B0F 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .item-card:active {
+      transform: scale(0.96);
+    }
+    .item-card.equipped {
+      border-color: var(--crimson);
+      background: linear-gradient(180deg, rgba(230, 25, 46, 0.18) 0%, #0D090C 100%);
+      box-shadow: 0 0 0 1px var(--crimson), 0 4px 14px var(--crimson-glow);
+    }
+
+    /* 2px Top Rarity Color Strips */
+    .rar-MYTHIC, .rar-ARTIFACT, .rar-RED { background: #E6192E; }
+    .rar-GOLD, .rar-ORANGE, .rar-LEGENDARY { background: #F59E0B; }
+    .rar-EPIC, .rar-PURPLE { background: #A855F7; }
+    .rar-RARE, .rar-BLUE { background: #3B82F6; }
+    .rar-UNCOMMON, .rar-GREEN { background: #22C55E; }
+    .rar-COMMON, .rar-WHITE, .rar-NONE { background: #52525B; }
+
+    /* Curved Shield Preview Perspective for Gloo Wall Maker */
+    .gloo-shield-wrap {
+      perspective: 700px;
+    }
+    .gloo-shield-card {
+      transform: rotateY(-8deg) rotateX(4deg);
+      clip-path: polygon(8% 0%, 92% 0%, 100% 10%, 96% 100%, 4% 100%, 0% 10%);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85), 0 0 28px rgba(230, 25, 46, 0.28);
+      transition: transform 0.25s ease;
+    }
+    .gloo-shield-card:hover {
+      transform: rotateY(0deg) rotateX(0deg) scale(1.02);
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].crimson-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #1E1E27;
+      outline: none;
+    }
+    input[type="range"].crimson-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #E6192E;
+      border: 2px solid #FFFFFF;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(230, 25, 46, 0.7);
+    }
+
+    #toastBar {
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-16 sm:pb-6 antialiased selection:bg-[#E6192E] selection:text-white">
+
+  <!-- Top 2px Crimson Accent Line -->
+  <div class="h-[2px] w-full bg-gradient-to-r from-[#070709] via-[#E6192E] to-[#070709]"></div>
+
+  <!-- =========================================================
+       STICKY HEADER + DESKTOP/MOBILE NAVIGATION
+  ========================================================== -->
+  <header class="sticky top-0 z-40 bg-[#070709]/95 backdrop-blur-md border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-3 py-2 flex items-center justify-between gap-2">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 chamfer bg-[#E6192E] text-white font-hud font-bold text-xs flex items-center justify-center shadow-[0_0_12px_rgba(230,25,46,0.6)] shrink-0">
+          CM
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-hud text-sm sm:text-base font-bold tracking-wider uppercase text-white truncate leading-none">
+              CRIMSON <span class="text-[#E6192E]">MODS</span>
+            </h1>
+            <span class="px-1.5 py-0.5 rounded-sm bg-white text-[#070709] font-hud text-[9px] font-bold uppercase tracking-widest">PRO 2D</span>
+          </div>
+          <p class="text-[9px] font-hud uppercase tracking-widest text-zinc-500 mt-0.5 hidden sm:block">
+            FF &amp; FF MAX Dressing Studio • Filtered Catalog • Gloo Wall • Export Hub
+          </p>
+        </div>
+      </div>
+
+      <!-- Status Pill + Reset -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="dbStatusPill" class="px-2 py-0.5 rounded bg-[#111116] border border-white/10 font-hud text-[10px] font-semibold tracking-wider text-zinc-300 flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#E6192E] animate-pulse"></span>
+          SYNCING
+        </span>
+        <button
+          onclick="resetAllEquipped()"
+          class="px-2.5 py-1 rounded bg-[#111116] hover:bg-[#E6192E] border border-white/10 font-hud text-[10px] font-bold uppercase tracking-wider text-zinc-200 hover:text-white transition"
+        >
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Top 5-Tab Bar (Always visible on desktop, also quick-access on mobile) -->
+    <nav class="max-w-6xl mx-auto px-3 pb-2">
+      <div class="grid grid-cols-5 gap-1 bg-[#111116] p-1 rounded-lg border border-white/10">
+        <button id="tab-studio" onclick="switchTab('studio')" class="tab-btn py-1.5 px-1 rounded-md font-hud text-[10px] sm:text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 bg-[#E6192E] text-white shadow-[0_0_10px_rgba(230,25,46,0.45)]">
+          <span class="truncate">STUDIO</span>
+        </button>
+        <button id="tab-vfx" onclick="switchTab('vfx')" class="tab-btn py-1.5 px-1 rounded-md font-hud text-[10px] sm:text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white">
+          <span class="truncate">VFX LAB</span>
+          <span id="navVfxBadge" class="hidden sm:inline px-1 rounded bg-white/10 text-[9px]">2</span>
+        </button>
+        <button id="tab-gloo" onclick="switchTab('gloo')" class="tab-btn py-1.5 px-1 rounded-md font-hud text-[10px] sm:text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white">
+          <span class="truncate">GLOO WALL</span>
+        </button>
+        <button id="tab-stylist" onclick="switchTab('stylist')" class="tab-btn py-1.5 px-1 rounded-md font-hud text-[10px] sm:text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white">
+          <span class="truncate">✦ STYLIST</span>
+        </button>
+        <button id="tab-export" onclick="switchTab('export')" class="tab-btn py-1.5 px-1 rounded-md font-hud text-[10px] sm:text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white">
+          <span class="truncate">EXPORT</span>
+          <span id="navPackBadge" class="px-1 rounded bg-white/15 text-[9px] text-white">0</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- =========================================================
+       MAIN WORKSPACE
+  ========================================================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 py-3 space-y-3">
+
+    <!-- =======================================================
+         TAB 1: STUDIO (PRO 2D LOBBY STAGE + FILTERED CATALOG)
+    ======================================================== -->
+    <section id="view-studio" class="space-y-3">
+
+      <!-- View Mode Toggle Bar -->
+      <div class="bg-[#111116] border border-white/10 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-[#E6192E] shadow-[0_0_8px_#E6192E]"></span>
+          <span class="font-hud text-[11px] font-bold uppercase tracking-wider text-white">Pro 2D Lobby Stage</span>
+          <span id="equippedSummaryMini" class="text-[10px] font-mono text-zinc-400">(0 equipped)</span>
+        </div>
+        <div class="flex items-center gap-1 bg-[#070709] p-0.5 rounded-lg border border-white/10">
+          <button id="viewMode-both" onclick="setLobbyMode('both')" class="px-2.5 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider bg-[#E6192E] text-white transition">
+            Lobby + Catalog
+          </button>
+          <button id="viewMode-focus" onclick="setLobbyMode('focus')" class="px-2.5 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition">
+            Catalog Focus
+          </button>
+        </div>
+      </div>
+
+      <!-- COLLAPSIBLE PRO 2D LOBBY STAGE -->
+      <div id="lobbyStageContainer" class="bg-[#111116] border border-white/10 rounded-xl overflow-hidden">
+        <!-- Base Character Switcher Header -->
+        <div class="px-3 py-2 bg-black/50 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <span class="font-hud text-[10px] font-bold uppercase tracking-wider text-zinc-500 mr-1">Operator:</span>
+            <button onclick="selectBaseChar('Alok')" data-char="Alok" class="char-pill px-2.5 py-0.5 rounded font-hud text-[10px] font-bold uppercase bg-[#E6192E] text-white transition">Alok</button>
+            <button onclick="selectBaseChar('Kelly')" data-char="Kelly" class="char-pill px-2.5 py-0.5 rounded font-hud text-[10px] font-bold uppercase bg-white/5 text-zinc-300 hover:text-white transition">Kelly</button>
+            <button onclick="selectBaseChar('Hayato')" data-char="Hayato" class="char-pill px-2.5 py-0.5 rounded font-hud text-[10px] font-bold uppercase bg-white/5 text-zinc-300 hover:text-white transition">Hayato</button>
+            <button onclick="selectBaseChar('Chrono')" data-char="Chrono" class="char-pill px-2.5 py-0.5 rounded font-hud text-[10px] font-bold uppercase bg-white/5 text-zinc-300 hover:text-white transition">Chrono</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="switchTab('vfx')" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 font-hud text-[10px] font-bold uppercase text-white transition">
+              VFX: <span id="lobbyVfxCount" class="text-[#E6192E]">2</span>
+            </button>
+            <button onclick="switchTab('export')" class="px-2.5 py-0.5 rounded bg-[#E6192E] hover:bg-red-600 font-hud text-[10px] font-bold uppercase text-white transition">
+              Export →
+            </button>
+          </div>
+        </div>
+
+        <!-- Stage Body: Left HUD Slots | Center 2D Operator + Live Canvas VFX | Right HUD Slots -->
+        <div class="relative p-3 bg-gradient-to-b from-[#09090D] via-[#0D0A0D] to-[#070709]">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+
+            <!-- Left Vault Equipment Slots (Desktop Left / Mobile Grid) -->
+            <div id="hudSlotsLeft" class="order-2 md:order-1 md:col-span-4 grid grid-cols-3 sm:grid-cols-6 md:grid-cols-2 gap-1.5"></div>
+
+            <!-- Center Pro 2D Esports Operator + Real-Time 60fps Canvas VFX -->
+            <div class="order-1 md:order-2 md:col-span-4 relative h-[220px] sm:h-[245px] rounded-xl bg-[#070709] border border-white/10 overflow-hidden flex flex-col items-center justify-center">
+              <!-- Live 60fps 2D Canvas VFX Layer -->
+              <canvas id="studioVfxCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+              <!-- Glowing Crimson Hexagonal Platform (SVG) -->
+              <svg class="absolute bottom-2 w-48 h-16 opacity-90 pointer-events-none" viewBox="0 0 220 70" fill="none">
+                <polygon points="110,6 204,26 176,58 44,58 16,26" fill="url(#hexGrad)" stroke="#E6192E" stroke-width="2" />
+                <polygon points="110,14 184,29 162,51 58,51 36,29" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1" />
+                <defs>
+                  <radialGradient id="hexGrad" cx="50%" cy="50%" r="55%">
+                    <stop offset="0%" stop-color="#E6192E" stop-opacity="0.45" />
+                    <stop offset="100%" stop-color="#070709" stop-opacity="0.9" />
+                  </radialGradient>
+                </defs>
+              </svg>
+
+              <!-- Stylized High-Contrast 2D Esports Operator Silhouette -->
+              <div id="studioOperatorSvg" class="relative z-10 w-36 h-48 flex items-center justify-center transition-transform duration-300"></div>
+
+              <!-- Operator Nameplate Badge -->
+              <div class="absolute top-2 left-2 z-20 px-2 py-0.5 rounded bg-black/75 border border-white/10 backdrop-blur-sm">
+                <div id="operatorNameBadge" class="font-hud text-[10px] font-bold uppercase tracking-widest text-white">ALOK // DJ</div>
+              </div>
+
+              <!-- Equipped Avatar & Banner Mini-Strip (Top-Right) -->
+              <div id="profileFlexMini" class="absolute top-2 right-2 z-20 flex items-center gap-1"></div>
+            </div>
+
+            <!-- Right Vault Equipment Slots -->
+            <div id="hudSlotsRight" class="order-3 md:col-span-4 grid grid-cols-3 sm:grid-cols-7 md:grid-cols-2 gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FILTERED FF CATALOG CONTROLS -->
+      <div class="bg-[#111116] border border-white/10 rounded-xl p-2.5 space-y-2">
+        <!-- Search + Rarity + Category Dropdown -->
+        <div class="flex flex-wrap sm:flex-nowrap gap-1.5">
+          <div class="relative flex-1 min-w-[160px]">
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Search bundles, shoes, guns, avatars, ID..."
+              oninput="onFilterUpdate()"
+              class="w-full pl-3 pr-7 py-2 rounded-lg bg-[#070709] border border-white/10 focus:border-[#E6192E] text-xs text-white placeholder-zinc-500 focus:outline-none transition"
+            />
+            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white text-xs font-bold">✕</button>
+          </div>
+
+          <select
+            id="raritySelect"
+            onchange="onFilterUpdate()"
+            class="px-2.5 py-2 rounded-lg bg-[#070709] border border-white/10 focus:border-[#E6192E] font-hud text-[11px] font-bold uppercase text-white focus:outline-none"
+          >
+            <option value="ALL">All Rarities</option>
+            <option value="MYTHIC">Mythic Red</option>
+            <option value="GOLD">Gold / Leg</option>
+            <option value="EPIC">Epic Purple</option>
+            <option value="RARE">Rare Blue</option>
+            <option value="UNCOMMON">Uncommon</option>
+          </select>
+
+          <select
+            id="catSelect"
+            onchange="setCategory(this.value)"
+            class="px-2.5 py-2 rounded-lg bg-[#070709] border border-white/10 focus:border-[#E6192E] font-hud text-[11px] font-bold uppercase text-white focus:outline-none max-w-[135px]"
+          ></select>
+        </div>
+
+        <!-- Horizontal Scrollable Category Pills -->
+        <div id="catPillsBar" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+
+      <!-- Compact Count & Top Pager -->
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-2">
+          <span id="catalogCountText" class="font-hud text-[11px] font-bold uppercase tracking-wider text-zinc-300">Loading catalog...</span>
+          <span class="hidden sm:inline px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-hud uppercase text-zinc-500">Junk Auto-Filtered</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="prevTop" onclick="changePage(-1)" class="px-2.5 py-1 rounded bg-[#111116] border border-white/10 font-hud text-[10px] font-bold text-white disabled:opacity-30">◀</button>
+          <span id="pageTop" class="font-mono text-[11px] text-zinc-300">1 / 1</span>
+          <button id="nextTop" onclick="changePage(1)" class="px-2.5 py-1 rounded bg-[#111116] border border-white/10 font-hud text-[10px] font-bold text-white disabled:opacity-30">▶</button>
+        </div>
+      </div>
+
+      <!-- Loading Spinner -->
+      <div id="catalogLoader" class="py-12 bg-[#111116] border border-white/10 rounded-xl text-center space-y-2">
+        <div class="w-8 h-8 mx-auto border-2 border-white/15 border-t-[#E6192E] rounded-full animate-spin"></div>
+        <p id="loaderStatusText" class="font-hud text-xs font-bold uppercase tracking-wider text-white">Syncing Live FF Catalog...</p>
+        <p class="text-[10px] text-zinc-500">Auto-hiding crates, tokens, vouchers &amp; pet food • 0 MB storage</p>
+      </div>
+
+      <!-- Dense Compact Catalog Grid: 3 cols mobile, 5 cols desktop -->
+      <div id="catalogGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-1.5 sm:gap-2"></div>
+
+      <!-- Bottom Pagination -->
+      <div id="bottomPager" class="hidden pt-2 flex items-center justify-center gap-2">
+        <button id="prevBot" onclick="changePage(-1)" class="px-4 py-2 rounded-lg bg-[#111116] border border-white/10 hover:border-[#E6192E] font-hud text-xs font-bold uppercase text-white disabled:opacity-30 transition">
+          ← Prev
+        </button>
+        <span id="pageBot" class="px-3.5 py-2 rounded-lg bg-[#070709] border border-white/10 font-mono text-xs text-zinc-300">
+          1 / 1
+        </span>
+        <button id="nextBot" onclick="changePage(1)" class="px-4 py-2 rounded-lg bg-[#111116] border border-white/10 hover:border-[#E6192E] font-hud text-xs font-bold uppercase text-white disabled:opacity-30 transition">
+          Next →
+        </button>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         TAB 2: VFX LAB (LIVE 2D CANVAS PARTICLE ENGINE)
+    ======================================================== -->
+    <section id="view-vfx" class="hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+        <!-- Live 2D VFX Canvas Preview Box -->
+        <div class="lg:col-span-5 lg:sticky lg:top-[104px] bg-[#111116] border border-white/10 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-black/60 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-[#E6192E] animate-pulse"></span>
+              <span class="font-hud text-xs font-bold uppercase tracking-wider text-white">Live 2D VFX Preview</span>
+            </div>
+            <button onclick="clearAllVfx()" class="px-2 py-0.5 rounded bg-white/10 hover:bg-[#E6192E] font-hud text-[10px] font-bold uppercase text-white transition">
+              Clear All
+            </button>
+          </div>
+
+          <div class="relative h-[260px] sm:h-[320px] bg-[#070709] flex items-center justify-center overflow-hidden">
+            <canvas id="vfxLabCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+            <div id="vfxOperatorSvg" class="relative z-10 w-40 h-52 flex items-center justify-center"></div>
+            <div id="activeVfxPills" class="absolute bottom-2.5 left-2.5 right-2.5 z-20 flex flex-wrap justify-center gap-1"></div>
+          </div>
+
+          <div class="px-3 py-2 bg-black/60 border-t border-white/10 flex items-center justify-between text-[11px]">
+            <span class="text-zinc-400">Active effects auto-attach to Export ZIP</span>
+            <button onclick="switchTab('export')" class="font-hud font-bold uppercase text-[#E6192E] hover:underline">Export →</button>
+          </div>
+        </div>
+
+        <!-- 4 Groups of Selectable Effects -->
+        <div id="vfxGroupsContainer" class="lg:col-span-7 space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         TAB 3: GLOO WALL MAKER (REAL 512x512 PNG GENERATOR)
+    ======================================================== -->
+    <section id="view-gloo" class="hidden space-y-3">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+
+        <!-- Live Curved-Shield Preview -->
+        <div class="lg:col-span-6 lg:sticky lg:top-[104px] bg-[#111116] border border-white/10 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-black/60 border-b border-white/10 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-[#E6192E]"></span>
+              <span class="font-hud text-xs font-bold uppercase tracking-wider text-white">Curved Shield Preview</span>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] text-zinc-200">512×512 PNG</span>
+          </div>
+
+          <div class="p-5 bg-gradient-to-b from-[#08080C] to-[#0E090C] flex flex-col items-center justify-center min-h-[290px] sm:min-h-[340px] gloo-shield-wrap">
+            <!-- Curved 2.5D Shield Presentation Canvas -->
+            <div class="gloo-shield-card relative w-[240px] h-[240px] sm:w-[270px] sm:h-[270px] bg-black border-2 border-[#E6192E]/70 overflow-hidden">
+              <canvas id="glooPreviewCanvas" width="512" height="512" class="w-full h-full block"></canvas>
+            </div>
+            <p class="text-[10px] font-hud uppercase tracking-widest text-zinc-500 mt-4">
+              Real 512×512 Output Texture • Ready for In-Game Use
+            </p>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="p-3 bg-black/60 border-t border-white/10 grid grid-cols-2 gap-2">
+            <button onclick="downloadGlooPNG()" class="py-2.5 px-3 rounded-lg bg-white text-[#070709] hover:bg-zinc-200 font-hud text-xs font-bold uppercase tracking-wider transition">
+              Download 512×512 PNG
+            </button>
+            <button id="btnAttachGloo" onclick="attachGlooToExport()" class="py-2.5 px-3 rounded-lg bg-[#E6192E] hover:bg-red-600 text-white font-hud text-xs font-bold uppercase tracking-wider shadow-[0_0_16px_rgba(230,25,46,0.4)] transition">
+              Attach to Export ZIP
+            </button>
+          </div>
+        </div>
+
+        <!-- Hidden 512x512 Master Export Canvas -->
+        <canvas id="glooMasterCanvas" width="512" height="512" class="hidden"></canvas>
+
+        <!-- Controls Panel -->
+        <div class="lg:col-span-6 space-y-3">
+
+          <!-- Upload Image & Starter Presets -->
+          <div class="bg-[#111116] border border-white/10 rounded-xl p-3 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-hud text-xs sm:text-sm font-bold uppercase tracking-wider text-white">1. Upload Gallery Art or Starter Preset</h2>
+              <span id="glooSourceLabel" class="text-[10px] font-mono text-zinc-400">Crimson Dragon</span>
+            </div>
+
+            <label for="glooUploadInput" class="block w-full p-4 rounded-xl bg-[#070709] border border-dashed border-[#E6192E]/60 hover:border-[#E6192E] hover:bg-[#E6192E]/5 text-center cursor-pointer transition">
+              <input id="glooUploadInput" type="file" accept="image/*" class="hidden" onchange="onGlooUpload(event)" />
+              <div class="font-hud text-xs font-bold uppercase tracking-wider text-white">+ Choose Image From Phone Gallery</div>
+              <p class="text-[10px] text-zinc-400 mt-1">Anime, Clan Logo, Wallpaper — auto-fitted to 512×512</p>
+            </label>
+
+            <div class="grid grid-cols-3 gap-1.5">
+              <button onclick="setGlooPreset('dragon')" data-preset="dragon" class="gp-btn py-2 px-2 rounded-lg bg-[#E6192E]/20 border border-[#E6192E] font-hud text-[10px] font-bold uppercase text-white transition">Crimson Dragon</button>
+              <button onclick="setGlooPreset('cyber')" data-preset="cyber" class="gp-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 font-hud text-[10px] font-bold uppercase text-zinc-300 hover:text-white transition">Obsidian Cyber</button>
+              <button onclick="setGlooPreset('stealth')" data-preset="stealth" class="gp-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 font-hud text-[10px] font-bold uppercase text-zinc-300 hover:text-white transition">White Stealth</button>
+            </div>
+          </div>
+
+          <!-- Zoom & Pan Sliders -->
+          <div class="bg-[#111116] border border-white/10 rounded-xl p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="font-hud text-xs sm:text-sm font-bold uppercase tracking-wider text-white">2. Zoom &amp; Alignment</h2>
+              <button onclick="resetGlooTransform()" class="font-hud text-[10px] font-bold uppercase text-[#E6192E] hover:underline">Reset</button>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-zinc-400">Image Zoom</span>
+                <span id="lblGlooZoom" class="font-mono text-white">1.00x</span>
+              </div>
+              <input id="rngGlooZoom" type="range" min="0.5" max="2.5" step="0.05" value="1" oninput="renderGlooWall()" class="crimson-range" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-zinc-400">Pan X (Left / Right)</span>
+                <span id="lblGlooPanX" class="font-mono text-white">0%</span>
+              </div>
+              <input id="rngGlooPanX" type="range" min="-100" max="100" step="2" value="0" oninput="renderGlooWall()" class="crimson-range" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[11px] mb-1">
+                <span class="text-zinc-400">Pan Y (Up / Down)</span>
+                <span id="lblGlooPanY" class="font-mono text-white">0%</span>
+              </div>
+              <input id="rngGlooPanY" type="range" min="-100" max="100" step="2" value="0" oninput="renderGlooWall()" class="crimson-range" />
+            </div>
+          </div>
+
+          <!-- 4 Tactical Armor Frame Styles & Sparks Toggle -->
+          <div class="bg-[#111116] border border-white/10 rounded-xl p-3 space-y-3">
+            <h2 class="font-hud text-xs sm:text-sm font-bold uppercase tracking-wider text-white">3. Tactical Armor Frame &amp; Sparks</h2>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <button onclick="setGlooFrame('crimson')" data-frame="crimson" class="gf-btn py-2 px-2 rounded-lg bg-[#E6192E] text-white font-hud text-[10px] font-bold uppercase transition">Crimson Tech</button>
+              <button onclick="setGlooFrame('obsidian')" data-frame="obsidian" class="gf-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 text-zinc-300 font-hud text-[10px] font-bold uppercase transition">Obsidian Grid</button>
+              <button onclick="setGlooFrame('white')" data-frame="white" class="gf-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 text-zinc-300 font-hud text-[10px] font-bold uppercase transition">White Minimal</button>
+              <button onclick="setGlooFrame('dragon')" data-frame="dragon" class="gf-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 text-zinc-300 font-hud text-[10px] font-bold uppercase transition">Dragon Crest</button>
+            </div>
+
+            <div onclick="toggleGlooSparks()" class="p-2.5 rounded-lg bg-[#070709] border border-white/10 flex items-center justify-between cursor-pointer">
+              <div>
+                <div class="font-hud text-[11px] font-bold uppercase text-white">Energy Sparks Overlay</div>
+                <div class="text-[10px] text-zinc-500">Bakes glowing crimson &amp; white embers onto the shield</div>
+              </div>
+              <span id="glooSparksBadge" class="px-3 py-1 rounded bg-[#E6192E] font-hud text-[10px] font-bold uppercase text-white">ON</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         TAB 4: SMART STYLIST (100% BUILT-IN ZERO-KEY ASSISTANT)
+    ======================================================== -->
+    <section id="view-stylist" class="hidden max-w-3xl mx-auto">
+      <div class="bg-[#111116] border border-white/10 rounded-xl overflow-hidden flex flex-col h-[calc(100vh-150px)] min-h-[450px]">
+        <!-- Stylist Header -->
+        <div class="px-3.5 py-2.5 bg-black/60 border-b border-white/10 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-md bg-[#E6192E]/20 border border-[#E6192E] text-[#E6192E] flex items-center justify-center font-bold text-xs">✦</div>
+            <div>
+              <h2 class="font-hud text-xs sm:text-sm font-bold uppercase tracking-wider text-white">CRIMSON SMART STYLIST</h2>
+              <p class="text-[10px] text-zinc-400">Zero-Key Instant Engine • Loadout combos, Evo gun stats &amp; auto-search</p>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-hud text-[9px] font-bold uppercase">ONLINE</span>
+        </div>
+
+        <!-- Quick Prompt Chips -->
+        <div class="px-3 py-2 bg-[#09090D] border-b border-white/5 flex gap-1.5 overflow-x-auto no-scrollbar">
+          <button onclick="askStylist('Red & Black Pro Combo')" class="shrink-0 px-2.5 py-1 rounded-full bg-white/5 hover:bg-[#E6192E] border border-white/10 text-[11px] text-zinc-200 hover:text-white transition">Red &amp; Black Pro Combo</button>
+          <button onclick="askStylist('Aggressive Rush Loadout')" class="shrink-0 px-2.5 py-1 rounded-full bg-white/5 hover:bg-[#E6192E] border border-white/10 text-[11px] text-zinc-200 hover:text-white transition">Aggressive Rush Loadout</button>
+          <button onclick="askStylist('OG Rare Flex')" class="shrink-0 px-2.5 py-1 rounded-full bg-white/5 hover:bg-[#E6192E] border border-white/10 text-[11px] text-zinc-200 hover:text-white transition">OG Rare Flex</button>
+          <button onclick="askStylist('Top Evo Gun Stats')" class="shrink-0 px-2.5 py-1 rounded-full bg-white/5 hover:bg-[#E6192E] border border-white/10 text-[11px] text-zinc-200 hover:text-white transition">Top Evo Gun Stats</button>
+          <button onclick="askStylist('White Stealth Drip')" class="shrink-0 px-2.5 py-1 rounded-full bg-white/5 hover:bg-[#E6192E] border border-white/10 text-[11px] text-zinc-200 hover:text-white transition">White Stealth Drip</button>
+        </div>
+
+        <!-- Chat Feed -->
+        <div id="stylistFeed" class="flex-1 overflow-y-auto p-3 space-y-3">
+          <div class="flex gap-2.5 items-start">
+            <div class="w-6 h-6 rounded bg-[#E6192E] text-white font-hud font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">CM</div>
+            <div class="bg-[#181821] border border-white/10 rounded-xl rounded-tl-none p-3 text-xs text-zinc-200 space-y-1.5 max-w-[92%]">
+              <p class="font-semibold text-white">Welcome to Crimson Smart Stylist.</p>
+              <p class="text-zinc-300 leading-relaxed">
+                Tap any quick chip above or type a theme, color, or weapon name (like <span class="text-white font-medium">"M1887"</span>, <span class="text-white font-medium">"Angelic"</span>, <span class="text-white font-medium">"Criminal"</span>, or <span class="text-white font-medium">"Vehicle"</span>). I’ll give you pro combos, gun stat ratings, and instant <span class="text-[#E6192E] font-semibold">Search in Studio</span> buttons.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Input Bar -->
+        <form onsubmit="onStylistSubmit(event)" class="p-2.5 bg-black/70 border-t border-white/10 flex gap-2">
+          <input
+            id="stylistInput"
+            type="text"
+            placeholder="Ask for a combo, color theme, or gun stats..."
+            autocomplete="off"
+            class="flex-1 px-3 py-2 rounded-lg bg-[#0B0B10] border border-white/15 focus:border-[#E6192E] text-xs text-white placeholder-zinc-500 focus:outline-none"
+          />
+          <button type="submit" class="px-4 py-2 rounded-lg bg-[#E6192E] hover:bg-red-600 text-white font-hud text-xs font-bold uppercase tracking-wider transition">
+            Ask
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- =======================================================
+         TAB 5: EXPORT & PACKS (READY PACKS + ANDROID/iOS ZIP)
+    ======================================================== -->
+    <section id="view-export" class="hidden max-w-4xl mx-auto space-y-3 pb-4">
+
+      <!-- SECTION A: VERIFIED READY PACKS (OWNER EDITABLE) -->
+      <div class="bg-[#111116] border border-white/10 rounded-xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-hud text-xs sm:text-sm font-bold uppercase tracking-wider text-white">
+              Section A — Verified Ready Packs (OB55)
+            </h2>
+            <p class="text-[10px] text-zinc-400">Direct one-tap working glitch packs • Update links anytime in <span class="font-mono text-zinc-300">READY_PACKS</span></p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-[#E6192E]/20 border border-[#E6192E]/50 font-hud text-[9px] font-bold uppercase text-[#FF4D60]">OB55</span>
+        </div>
+
+        <div id="readyPacksGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+      </div>
+
+      <!-- SECTION B: CUSTOM LOADOUT & PLATFORM OPTIMIZER -->
+      <div class="bg-[#111116] border border-white/10 rounded-xl p-3 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-hud text-xs sm:text-sm font-bold uppercase tracking-wider text-white">
+            Section B — Custom Loadout &amp; Platform Optimizer
+          </h2>
+          <span class="font-mono text-[10px] text-[#E6192E]">AUTO-PATH ZIP</span>
+        </div>
+
+        <!-- 4-Card Platform Selector -->
+        <div id="platformGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+        <!-- Optimization Toggles -->
+        <div class="space-y-1.5 pt-1">
+          <div class="font-hud text-[11px] font-bold uppercase tracking-wider text-zinc-400">Optimization Switches</div>
+          <div id="optTogglesGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Optional Way 2 Local Base File Patcher Input -->
+        <div class="p-2.5 rounded-lg bg-[#070709] border border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-hud text-[11px] font-bold uppercase text-white">Optional: Load Local Base File (Way 2)</div>
+            <div id="baseFileStatus" class="text-[10px] text-zinc-500 truncate">Drop a clean FF MAX base file to bundle &amp; tag with your loadout</div>
+          </div>
+          <label for="baseFileInput" class="shrink-0 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 font-hud text-[10px] font-bold uppercase text-white cursor-pointer transition">
+            <input id="baseFileInput" type="file" class="hidden" onchange="onBaseFileSelected(event)" />
+            Choose Base File
+          </label>
+        </div>
+
+        <!-- Pack Contents Summary -->
+        <div class="p-2.5 rounded-lg bg-[#070709] border border-white/10 space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-hud font-bold uppercase text-zinc-300">Pack Manifest Preview</span>
+            <span id="exportCountsSummary" class="font-mono text-[10px] text-[#E6192E]">0 items • 2 VFX</span>
+          </div>
+          <div id="exportEquippedList" class="flex flex-wrap gap-1.5"></div>
+          <div class="text-[10px] font-mono text-zinc-500 break-all pt-1 border-t border-white/5">
+            TARGET: <span id="exportTargetPath" class="text-zinc-300"></span>
+          </div>
+        </div>
+
+        <!-- Generate & Download ZIP Button -->
+        <button
+          id="btnBuildZip"
+          onclick="generateExportZip()"
+          class="w-full py-3.5 rounded-xl bg-[#E6192E] hover:bg-red-600 text-white font-hud font-bold text-sm uppercase tracking-widest shadow-[0_0_24px_rgba(230,25,46,0.45)] active:scale-[0.99] transition"
+        >
+          Generate &amp; Download ZIP
+        </button>
+
+        <p class="text-[10px] text-zinc-500 text-center leading-relaxed">
+          Disclaimer: CRIMSON MODS is an unofficial client-side fan utility. Modifying game client files may violate Garena's Terms of Service — always test custom packs on guest accounts only.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Custom Non-Blocking Toast Box (No alert() anywhere) -->
+  <div id="toastBar" class="pointer-events-none fixed bottom-4 left-1/2 -translate-x-1/2 z-50 opacity-0 translate-y-3 px-4 py-2 rounded-lg bg-[#111116] border border-[#E6192E] text-white text-xs font-medium shadow-[0_10px_28px_rgba(0,0,0,0.85)] flex items-center gap-2 max-w-[92vw]">
+    <span class="w-2 h-2 rounded-full bg-[#E6192E] shrink-0"></span>
+    <span id="toastMsg">Ready</span>
+  </div>
+
+  <!-- =========================================================
+       APPLICATION JAVASCRIPT
+  ========================================================== -->
+  <script>
+    /* ===========================================================
+       1. OWNER-EDITABLE READY PACKS (PASTE YOUR REAL LINKS HERE!)
+       Replace the '#' URL with your MediaFire / Google Drive /
+       GitHub Releases link for each verified OB55 glitch pack.
+    ============================================================ */
+    const READY_PACKS = [
+      {
+        id: "pack-bundles",
+        title: "OB55 Pro Freestyle Bundles Pack",
+        category: "Bundles & Dress-Up",
+        size: "14.2 MB",
+        tag: "VIP",
+        desc: "Hip Hop, Red Criminal, Cobra Rage, Angelic Pants & Street Boy swaps.",
+        url: "#" // <-- Paste your MediaFire / GitHub Release link here
+      },
+      {
+        id: "pack-fists-emotes",
+        title: "OB55 Mythic Fists & OG Emotes",
+        category: "Fists & Emotes",
+        size: "9.8 MB",
+        tag: "HOT",
+        desc: "Flaming Red Fist, Cobra Fist, LOL Emote, Pirate Flag & Throne swaps.",
+        url: "#" // <-- Paste your MediaFire / GitHub Release link here
+      },
+      {
+        id: "pack-evoguns",
+        title: "OB55 Max Evo Weapons & Kill Effects",
+        category: "Weapons & VFX",
+        size: "18.5 MB",
+        tag: "EVO",
+        desc: "Draco AK, Cobra MP40, Megalodon SCAR & Tropical M1887 skins.",
+        url: "#" // <-- Paste your MediaFire / GitHub Release link here
+      },
+      {
+        id: "pack-vehicles",
+        title: "OB55 Vehicle Skins & Surfboards",
+        category: "Vehicles & Boards",
+        size: "11.4 MB",
+        tag: "NEW",
+        desc: "McLaren Sports Car, Crimson Monster Truck & Cyber Surfboard trails.",
+        url: "#" // <-- Paste your MediaFire / GitHub Release link here
+      }
+    ];
+
+    /* ===========================================================
+       2. CATALOG SOURCES, KEPT CATEGORIES & JUNK FILTER RULES
+    ============================================================ */
+    const FF_MSGPACK_URL = "https://cdn.jsdelivr.net/gh/AfnanTawsif/ff-catalog@main/item-data.msgpack.gz";
+    const FF_BACKUP_JSON = "https://cdn.jsdelivr.net/gh/jinix6/ItemID@main/assets/data/itemData.json";
+    const ICON_CDN = (id) => `https://cdn.jsdelivr.net/gh/AfnanTawsif/ff-catalog@main/Item-icons/${id}.webp`;
+    const FALLBACK_IMG = "https://placehold.co/64x64/111116/e6192e?text=FF";
+
+    const KEPT_CATEGORIES = [
+      "All", "Bundles", "Tops", "Bottoms", "Shoes", "Heads & Masks",
+      "Fists", "Emotes", "Weapons", "Gloo Walls", "Backpacks",
+      "Surfboards", "Vehicle Skins", "Avatars", "Banners", "Characters"
+    ];
+
+    // Strict junk exclusion keywords (Crates, Tokens, Vouchers, Pet Food, Room/Name/Trial Cards, Fragments)
+    const JUNK_KEYWORDS = [
+      "crate", "loot box", "lootbox", "token", "voucher", "pet food", "petfood",
+      "room card", "name change", "rename card", "trial card", "fragment",
+      "memory fragment", "exp card", "gold card", "double ", "coupon", "ticket",
+      "coin", "badge", "medal", "box", "chest", "pack (", "supply", "loadout",
+      "bonfire", "bounty", "scanner", "airdrop", "resupply", "armor crate",
+      "pet skill", "pet emote", "custom room", "guild token", "rank token"
+    ];
+
+    // 13 Free Fire Vault HUD Slots around the Pro 2D Operator
+    const HUD_SLOTS_LEFT = [
+      { id: "Bundles",       label: "Bundle" },
+      { id: "Heads & Masks", label: "Head/Mask" },
+      { id: "Tops",          label: "Top" },
+      { id: "Bottoms",       label: "Bottom" },
+      { id: "Shoes",         label: "Shoes" },
+      { id: "Backpacks",     label: "Backpack" }
+    ];
+    const HUD_SLOTS_RIGHT = [
+      { id: "Fists",         label: "Fist" },
+      { id: "Weapons",       label: "Weapon" },
+      { id: "Emotes",        label: "Emote" },
+      { id: "Avatars",       label: "Avatar" },
+      { id: "Banners",       label: "Banner" },
+      { id: "Surfboards",    label: "Surfboard" },
+      { id: "Vehicle Skins", label: "Vehicle" }
+    ];
+
+    // 40-Item Realistic Offline Fallback Catalog (Covers EVERY kept category)
+    const OFFLINE_CATALOG = [
+      { id: "203000001", name: "Hip Hop Bundle", cat: "Bundles", rarity: "MYTHIC" },
+      { id: "203000002", name: "Sakura Blossom Bundle", cat: "Bundles", rarity: "MYTHIC" },
+      { id: "203000003", name: "Red Criminal Bundle", cat: "Bundles", rarity: "MYTHIC" },
+      { id: "203000004", name: "Cobra Rage Bundle", cat: "Bundles", rarity: "MYTHIC" },
+      { id: "203000005", name: "Arctic Blue Bundle", cat: "Bundles", rarity: "GOLD" },
+      { id: "203000006", name: "Blood Moon Samurai", cat: "Bundles", rarity: "MYTHIC" },
+      { id: "204000011", name: "Street Boy Jacket", cat: "Tops", rarity: "EPIC" },
+      { id: "204000012", name: "Black Turtleneck Sweater", cat: "Tops", rarity: "GOLD" },
+      { id: "204000013", name: "Crimson Tech Hoodie", cat: "Tops", rarity: "MYTHIC" },
+      { id: "204000014", name: "White Angelic Jersey", cat: "Tops", rarity: "EPIC" },
+      { id: "205000021", name: "Blue Angelic Pants", cat: "Bottoms", rarity: "MYTHIC" },
+      { id: "205000022", name: "Red Angelic Pants", cat: "Bottoms", rarity: "MYTHIC" },
+      { id: "205000023", name: "Jazz Black Pants", cat: "Bottoms", rarity: "EPIC" },
+      { id: "206000011", name: "Crimson High-Top Sneakers", cat: "Shoes", rarity: "GOLD" },
+      { id: "206000012", name: "White Angelic Boots", cat: "Shoes", rarity: "MYTHIC" },
+      { id: "206000013", name: "Obsidian Combat Boots", cat: "Shoes", rarity: "EPIC" },
+      { id: "201000011", name: "Crimson Oni Mask", cat: "Heads & Masks", rarity: "GOLD" },
+      { id: "201000012", name: "White Shadow Hood", cat: "Heads & Masks", rarity: "EPIC" },
+      { id: "202000013", name: "Old Man Beard", cat: "Heads & Masks", rarity: "RARE" },
+      { id: "211000031", name: "Flaming Crimson Fist", cat: "Fists", rarity: "MYTHIC" },
+      { id: "211000032", name: "Cobra Venom Fist", cat: "Fists", rarity: "MYTHIC" },
+      { id: "211000033", name: "One Punch Red Fist", cat: "Fists", rarity: "GOLD" },
+      { id: "909000001", name: "LOL Emote", cat: "Emotes", rarity: "EPIC" },
+      { id: "909000002", name: "FFWC Throne Emote", cat: "Emotes", rarity: "MYTHIC" },
+      { id: "909000003", name: "Pirate's Flag Emote", cat: "Emotes", rarity: "GOLD" },
+      { id: "907092607", name: "Blue Flame Draco AK", cat: "Weapons", rarity: "MYTHIC" },
+      { id: "907102001", name: "Predatory Cobra MP40", cat: "Weapons", rarity: "MYTHIC" },
+      { id: "907102002", name: "Tropical Parrot M1887", cat: "Weapons", rarity: "GOLD" },
+      { id: "907102004", name: "Megalodon Alpha SCAR", cat: "Weapons", rarity: "MYTHIC" },
+      { id: "909000045", name: "Cobra Strike Gloo Wall", cat: "Gloo Walls", rarity: "MYTHIC" },
+      { id: "909000046", name: "Spikey Spine Gloo Wall", cat: "Gloo Walls", rarity: "GOLD" },
+      { id: "906000015", name: "Bunny Warrior Backpack", cat: "Backpacks", rarity: "EPIC" },
+      { id: "906000016", name: "Crimson Dragon Wings", cat: "Backpacks", rarity: "MYTHIC" },
+      { id: "905000011", name: "Crimson Cyber Surfboard", cat: "Surfboards", rarity: "GOLD" },
+      { id: "905000012", name: "Dragon Flame Surfboard", cat: "Surfboards", rarity: "MYTHIC" },
+      { id: "908000011", name: "McLaren P1 Crimson", cat: "Vehicle Skins", rarity: "MYTHIC" },
+      { id: "908000012", name: "Obsidian Monster Truck", cat: "Vehicle Skins", rarity: "GOLD" },
+      { id: "901000001", name: "Heroic Season 1 Avatar", cat: "Avatars", rarity: "MYTHIC" },
+      { id: "902000001", name: "Grandmaster Crimson Banner", cat: "Banners", rarity: "MYTHIC" },
+      { id: "101000001", name: "Awakened Alok", cat: "Characters", rarity: "GOLD" }
+    ];
+
+    /* ===========================================================
+       3. VFX LAB DEFINITIONS (4 GROUPS)
+    ============================================================ */
+    const VFX_GROUPS = [
+      {
+        group: "Healing",
+        items: [
+          { id: "medkit_pulse",  name: "Medkit Pulse",  color: "#22C55E", desc: "Rising green/white heal crosses & rings" },
+          { id: "phoenix_regen", name: "Phoenix Regen", color: "#F59E0B", desc: "Golden-crimson rebirth embers" },
+          { id: "nano_shield",   name: "Nano Shield",   color: "#38BDF8", desc: "Pulsing cyber hex barrier waves" }
+        ]
+      },
+      {
+        group: "Movement / Jump",
+        items: [
+          { id: "shockwave_jump", name: "Shockwave Jump", color: "#E6192E", desc: "Expanding crimson ground shockwave rings" },
+          { id: "plasma_dash",    name: "Plasma Dash",    color: "#F43F5E", desc: "High-speed horizontal laser wind streaks" },
+          { id: "crimson_trail",  name: "Crimson Trail",  color: "#FF334B", desc: "Orbiting kinetic speed ribbons" }
+        ]
+      },
+      {
+        group: "Steam & Aura",
+        items: [
+          { id: "overdrive_steam", name: "Overdrive Steam",     color: "#E4E4E7", desc: "Billowing translucent white steam clouds" },
+          { id: "crimson_dragon",  name: "Crimson Dragon Aura", color: "#E6192E", desc: "Intense rising red fire wisps" },
+          { id: "frost_mist",      name: "Frost Mist",          color: "#93C5FD", desc: "Swirling icy blue crystalline mist" }
+        ]
+      },
+      {
+        group: "Hit / Kill",
+        items: [
+          { id: "red_lightning", name: "Red Lightning", color: "#E6192E", desc: "Crackling crimson-white vertical bolts" },
+          { id: "ember_burst",   name: "Ember Burst",   color: "#FB923C", desc: "Explosive radial sparks on elimination" }
+        ]
+      }
+    ];
+    const ALL_VFX = VFX_GROUPS.flatMap((g) => g.items.map((it) => ({ ...it, group: g.group })));
+
+    /* ===========================================================
+       4. PLATFORM & OPTIMIZATION DEFINITIONS
+    ============================================================ */
+    const PLATFORMS = [
+      { id: "ffmax-android", title: "FF MAX (Android)", badge: "ANDROID", path: "com.dts.freefiremax/files/contentcache/Optional/android/gameassetbundles" },
+      { id: "ff-android",    title: "FF Normal (Android)", badge: "ANDROID", path: "com.dts.freefireth/files/contentcache/Optional/android/gameassetbundles" },
+      { id: "ffmax-ios",     title: "FF MAX (iOS)", badge: "iOS", path: "Documents/contentcache/Optional/ios/gameassetbundles" },
+      { id: "ff-ios",        title: "FF Normal (iOS)", badge: "iOS", path: "Documents/contentcache/Optional/ios/gameassetbundles" }
+    ];
+
+    const OPT_TOGGLES = [
+      { key: "fpsBoost",       label: "60/90 FPS Boost Config", sub: "Smooth frame pacing" },
+      { key: "smoothVfx",      label: "Smooth VFX Particles",   sub: "Include equipped VFX" },
+      { key: "texCompression", label: "Texture Compression",    sub: "Low-RAM phone safe" }
+    ];
+
+    /* ===========================================================
+       5. GLOBAL APP STATE
+    ============================================================ */
+    let currentTab = "studio";
+    let lobbyMode = "both"; // 'both' | 'focus'
+    let baseChar = "Alok";
+    let catalogItems = [];
+    let filteredItems = [];
+    let activeCat = "All";
+    let currentPage = 1;
+    const PER_PAGE = 30;
+
+    let equipped = {}; // { [catName]: item }
+    let activeVfx = new Set(["overdrive_steam", "crimson_dragon"]);
+
+    // Gloo Wall State
+    let gloo = {
+      preset: "dragon",
+      img: null,
+      label: "Crimson Dragon",
+      frame: "crimson",
+      sparks: true,
+      attachedToZip: false,
+      bakedDataUrl: null
+    };
+
+    // Export State
+    let selectedPlatform = "ffmax-android";
+    let optConfig = { fpsBoost: true, smoothVfx: true, texCompression: true };
+    let localBaseFile = null; // { name, bytes }
+
+    let toastTimer = null;
+
+    /* ===========================================================
+       6. TOAST & NAVIGATION
+    ============================================================ */
+    function showToast(msg) {
+      const bar = document.getElementById("toastBar");
+      document.getElementById("toastMsg").textContent = msg;
+      bar.classList.remove("opacity-0", "translate-y-3");
+      bar.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        bar.classList.add("opacity-0", "translate-y-3");
+        bar.classList.remove("opacity-100", "translate-y-0");
+      }, 2400);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ["studio", "vfx", "gloo", "stylist", "export"].forEach((t) => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = "tab-btn py-1.5 px-1 rounded-md font-hud text-[10px] sm:text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 bg-[#E6192E] text-white shadow-[0_0_10px_rgba(230,25,46,0.45)]";
+        } else {
+          btn.className = "tab-btn py-1.5 px-1 rounded-md font-hud text-[10px] sm:text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-1 text-zinc-400 hover:text-white";
+        }
+      });
+
+      if (tab === "studio" || tab === "vfx") {
+        setTimeout(resizeVfxCanvases, 40);
+      } else if (tab === "export") {
+        renderExportSection();
+      }
+    }
+
+    function setLobbyMode(mode) {
+      lobbyMode = mode;
+      document.getElementById("lobbyStageContainer").classList.toggle("hidden", mode === "focus");
+      document.getElementById("viewMode-both").className = mode === "both"
+        ? "px-2.5 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider bg-[#E6192E] text-white transition"
+        : "px-2.5 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition";
+      document.getElementById("viewMode-focus").className = mode === "focus"
+        ? "px-2.5 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider bg-[#E6192E] text-white transition"
+        : "px-2.5 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-white transition";
+      if (mode === "both") setTimeout(resizeVfxCanvases, 40);
+    }
+
+    function updateBadges() {
+      const eqCount = Object.keys(equipped).length;
+      const vfxCount = activeVfx.size;
+      const glooCount = gloo.attachedToZip ? 1 : 0;
+      document.getElementById("navVfxBadge").textContent = vfxCount;
+      document.getElementById("lobbyVfxCount").textContent = vfxCount;
+      document.getElementById("navPackBadge").textContent = eqCount + vfxCount + glooCount;
+      document.getElementById("equippedSummaryMini").textContent = `(${eqCount} equipped)`;
+    }
+
+    /* ===========================================================
+       7. PRO 2D OPERATOR SVG & VAULT HUD SLOTS
+    ============================================================ */
+    const CHAR_THEMES = {
+      Alok:   { tag: "ALOK // DJ",      accent: "#E6192E", visor: "#FF334B", coat: "#16161E" },
+      Kelly:  { tag: "KELLY // SWIFT",  accent: "#F59E0B", visor: "#FBBF24", coat: "#1D1510" },
+      Hayato: { tag: "HAYATO // BLADE", accent: "#3B82F6", visor: "#60A5FA", coat: "#101622" },
+      Chrono: { tag: "CHRONO // CYBER", accent: "#E6192E", visor: "#FFFFFF", coat: "#14141C" }
+    };
+
+    function buildOperatorSVG(charName) {
+      const c = CHAR_THEMES[charName] || CHAR_THEMES.Alok;
+      const hasWeapon = Boolean(equipped["Weapons"]);
+      const hasFist = Boolean(equipped["Fists"]);
+      const hasBag = Boolean(equipped["Backpacks"]);
+
+      return `
+        <svg viewBox="0 0 180 240" class="w-full h-full drop-shadow-[0_10px_20px_rgba(0,0,0,0.9)]" fill="none">
+          <defs>
+            <linearGradient id="opBody" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#272734"/>
+              <stop offset="100%" stop-color="#0B0B10"/>
+            </linearGradient>
+            <linearGradient id="opRim" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${c.accent}"/>
+              <stop offset="100%" stop-color="#FFFFFF"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Optional Tactical Backpack Silhouette -->
+          ${hasBag ? `
+            <path d="M56 76 L124 76 L130 132 L50 132 Z" fill="#121218" stroke="${c.accent}" stroke-width="1.5"/>
+            <rect x="44" y="84" width="8" height="36" rx="2" fill="${c.accent}" opacity="0.8"/>
+            <rect x="128" y="84" width="8" height="36" rx="2" fill="${c.accent}" opacity="0.8"/>
+          ` : ""}
+
+          <!-- Legs & High-Top Sneakers -->
+          <path d="M72 138 L64 206 L79 208 L86 154 L94 154 L101 208 L116 206 L108 138 Z" fill="#101016" stroke="rgba(255,255,255,0.16)" stroke-width="1.2"/>
+          <!-- Knee Armor Pads -->
+          <polygon points="68,168 82,166 80,178 67,178" fill="#1E1E28" stroke="${c.accent}" stroke-width="1.2"/>
+          <polygon points="98,166 112,168 113,178 100,178" fill="#1E1E28" stroke="${c.accent}" stroke-width="1.2"/>
+          <!-- Esports Boots -->
+          <path d="M59 204 L81 204 L83 220 L55 220 Z" fill="#181822" stroke="#FFFFFF" stroke-width="1.2"/>
+          <rect x="55" y="216" width="28" height="4" fill="${c.accent}"/>
+          <path d="M99 204 L121 204 L125 220 L97 220 Z" fill="#181822" stroke="#FFFFFF" stroke-width="1.2"/>
+          <rect x="97" y="216" width="28" height="4" fill="${c.accent}"/>
+
+          <!-- Sculpted Tactical Jacket & Chest Plate -->
+          <path d="M60 66 L120 66 L112 140 L68 140 Z" fill="url(#opBody)" stroke="rgba(255,255,255,0.22)" stroke-width="1.4"/>
+          <!-- Popped Collar -->
+          <path d="M74 66 L78 52 L102 52 L106 66 Z" fill="#111118" stroke="${c.accent}" stroke-width="1.2"/>
+          <!-- Chest Armor Harness -->
+          <polygon points="68,72 112,72 104,108 76,108" fill="#181822" stroke="rgba(255,255,255,0.3)" stroke-width="1.2"/>
+          <polygon points="90,80 98,90 90,100 82,90" fill="${c.accent}"/>
+          <!-- Belt -->
+          <rect x="68" y="132" width="44" height="8" rx="1" fill="#09090D" stroke="rgba(255,255,255,0.2)"/>
+          <rect x="85" y="133" width="10" height="6" fill="${c.accent}"/>
+
+          <!-- Left & Right Armored Arms -->
+          <path d="M60 68 L42 102 L48 138 L60 136 L58 106 L68 82 Z" fill="${c.coat}" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"/>
+          <path d="M120 68 L138 102 L132 138 L120 136 L122 106 L112 82 Z" fill="${c.coat}" stroke="rgba(255,255,255,0.2)" stroke-width="1.2"/>
+          <!-- Shoulder Pauldrons -->
+          <polygon points="52,66 68,62 66,78 48,78" fill="#EAECEF" stroke="${c.accent}" stroke-width="1.2"/>
+          <polygon points="128,66 112,62 114,78 132,78" fill="#EAECEF" stroke="${c.accent}" stroke-width="1.2"/>
+
+          <!-- Fist VFX Glow -->
+          ${hasFist ? `
+            <circle cx="52" cy="142" r="11" fill="${c.accent}" opacity="0.35"/>
+            <circle cx="52" cy="142" r="6" fill="#FFFFFF" opacity="0.85"/>
+            <circle cx="128" cy="142" r="11" fill="${c.accent}" opacity="0.35"/>
+            <circle cx="128" cy="142" r="6" fill="#FFFFFF" opacity="0.85"/>
+          ` : ""}
+
+          <!-- Tactical Rifle Silhouette (when Weapon equipped) -->
+          ${hasWeapon ? `
+            <g transform="translate(92, 114) rotate(-18)">
+              <rect x="0" y="6" width="64" height="10" rx="2" fill="#0B0B10" stroke="#FFFFFF" stroke-width="1.2"/>
+              <rect x="52" y="8" width="22" height="4" fill="${c.accent}"/>
+              <rect x="26" y="15" width="7" height="14" transform="skewX(-12)" fill="${c.accent}"/>
+              <rect x="18" y="0" width="16" height="5" fill="#EAECEF"/>
+            </g>
+          ` : ""}
+
+          <!-- Head, Stylized Hair & Cyber Visor -->
+          <path d="M78 30 C78 18, 102 18, 102 30 L101 48 C101 55, 79 55, 79 48 Z" fill="#1C1C26" stroke="rgba(255,255,255,0.35)" stroke-width="1.2"/>
+          <!-- Hair Spikes -->
+          <path d="M74 30 L80 12 L90 22 L98 10 L106 28 L102 33 L78 33 Z" fill="#0D0D13" stroke="${c.accent}" stroke-width="1.2"/>
+          <!-- Glowing Cyber Visor -->
+          <polygon points="79,34 101,34 99,40 81,40" fill="${c.visor}"/>
+        </svg>
+      `;
+    }
+
+    function selectBaseChar(name) {
+      baseChar = name;
+      document.querySelectorAll(".char-pill").forEach((b) => {
+        const active = b.getAttribute("data-char") === name;
+        b.className = active
+          ? "char-pill px-2.5 py-0.5 rounded font-hud text-[10px] font-bold uppercase bg-[#E6192E] text-white transition"
+          : "char-pill px-2.5 py-0.5 rounded font-hud text-[10px] font-bold uppercase bg-white/5 text-zinc-300 hover:text-white transition";
+      });
+      document.getElementById("operatorNameBadge").textContent = CHAR_THEMES[name].tag;
+      renderOperatorVisuals();
+    }
+
+    function renderOperatorVisuals() {
+      const svg = buildOperatorSVG(baseChar);
+      document.getElementById("studioOperatorSvg").innerHTML = svg;
+      document.getElementById("vfxOperatorSvg").innerHTML = svg;
+
+      // Avatar & Banner Flex Mini-Strip on Stage
+      const flex = document.getElementById("profileFlexMini");
+      const av = equipped["Avatars"];
+      const bn = equipped["Banners"];
+      let html = "";
+      if (av) {
+        html += `<img src="${ICON_CDN(av.id)}" onerror="this.src='${FALLBACK_IMG}'" title="${av.name}" class="w-7 h-7 rounded border border-[#E6192E] bg-black object-cover" />`;
+      }
+      if (bn) {
+        html += `<img src="${ICON_CDN(bn.id)}" onerror="this.src='${FALLBACK_IMG}'" title="${bn.name}" class="w-14 h-7 rounded border border-white/25 bg-black object-cover" />`;
+      }
+      flex.innerHTML = html;
+    }
+
+    function renderVaultHudSlots() {
+      const renderSlot = (slot) => {
+        const eq = equipped[slot.id];
+        const isCurrentCat = activeCat === slot.id;
+        return `
+          <div
+            onclick="onHudSlotTap('${slot.id}')"
+            class="relative rounded-lg p-1.5 bg-[#070709] border transition cursor-pointer flex items-center gap-1.5 min-w-0 ${
+              eq
+                ? "border-[#E6192E] shadow-[inset_0_0_10px_rgba(230,25,46,0.2)]"
+                : isCurrentCat
+                  ? "border-white/50 bg-[#14141C]"
+                  : "border-white/10 hover:border-white/25"
+            }"
+          >
+            ${eq
+              ? `<img src="${ICON_CDN(eq.id)}" onerror="this.src='${FALLBACK_IMG}'" class="w-8 h-8 rounded bg-[#111116] object-contain shrink-0 p-0.5" />
+                 <button onclick="event.stopPropagation(); unequipCategory('${slot.id}')" title="Remove ${slot.label}" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#E6192E] text-white text-[9px] font-bold flex items-center justify-center shadow">×</button>`
+              : `<div class="w-8 h-8 rounded bg-white/5 flex items-center justify-center text-zinc-600 text-xs font-bold shrink-0">+</div>`
+            }
+            <div class="min-w-0 flex-1">
+              <div class="font-hud text-[9px] font-bold uppercase tracking-wider truncate ${eq ? "text-[#FF4D60]" : "text-zinc-400"}">${slot.label}</div>
+              <div class="text-[10px] font-medium truncate ${eq ? "text-white" : "text-zinc-600"}">${eq ? eq.name : "Empty"}</div>
+            </div>
+          </div>
+        `;
+      };
+
+      document.getElementById("hudSlotsLeft").innerHTML = HUD_SLOTS_LEFT.map(renderSlot).join("");
+      document.getElementById("hudSlotsRight").innerHTML = HUD_SLOTS_RIGHT.map(renderSlot).join("");
+    }
+
+    function onHudSlotTap(catId) {
+      setCategory(catId);
+      showToast(`Browsing ${catId}`);
+    }
+
+    function unequipCategory(catId) {
+      if (!equipped[catId]) return;
+      const nm = equipped[catId].name;
+      delete equipped[catId];
+      showToast(`Removed ${nm}`);
+      syncAllUI();
+    }
+
+    function resetAllEquipped() {
+      equipped = {};
+      showToast("All equipped items cleared");
+      syncAllUI();
+    }
+
+    /* ===========================================================
+       8. LIVE FF CATALOG LOADER + STRICT JUNK AUTO-FILTER
+    ============================================================ */
+    function isJunkItem(name, rawType) {
+      const combined = `${name} ${rawType}`.toLowerCase();
+      for (const kw of JUNK_KEYWORDS) {
+        if (combined.includes(kw)) return true;
+      }
+      return false;
+    }
+
+    function mapToKeptCategory(rawType, name) {
+      const s = `${rawType} ${name}`.toLowerCase();
+      if (s.includes("gloo")) return "Gloo Walls";
+      if (s.includes("surfboard") || s.includes("skyboard") || s.includes("skateboard")) return "Surfboards";
+      if (s.includes("vehicle") || s.includes("sports car") || s.includes("monster truck") || s.includes("motorbike") || s.includes("jeep") || s.includes("tuk tuk") || s.includes("amphibian") || s.includes("pickup")) return "Vehicle Skins";
+      if (s.includes("avatar")) return "Avatars";
+      if (s.includes("banner")) return "Banners";
+      if (s.includes("fist")) return "Fists";
+      if (s.includes("emote") || s.includes("arrival")) return "Emotes";
+      if (s.includes("backpack") || s.includes("bag")) return "Backpacks";
+      if (s.includes("shoe") || s.includes("boot") || s.includes("sneaker") || s.includes("slipper")) return "Shoes";
+      if (s.includes("bottom") || s.includes("pant") || s.includes("short") || s.includes("skirt") || s.includes("trouser")) return "Bottoms";
+      if (s.includes("head") || s.includes("mask") || s.includes("hair") || s.includes("hat") || s.includes("helmet") || s.includes("hood") || s.includes("beard") || s.includes("facepaint")) return "Heads & Masks";
+      if (s.includes("top") || s.includes("shirt") || s.includes("jacket") || s.includes("hoodie") || s.includes("sweater") || s.includes("jersey") || s.includes("vest")) return "Tops";
+      if (s.includes("character") && !s.includes("fragment")) return "Characters";
+      if (s.includes("bundle") || s.includes("outfit") || s.includes("suit") || s.includes("costume")) return "Bundles";
+      if (
+        s.includes("weapon") || s.includes("gun") || s.includes("ak") || s.includes("m1887") ||
+        s.includes("mp40") || s.includes("scar") || s.includes("awm") || s.includes("m1014") ||
+        s.includes("katana") || s.includes("pan") || s.includes("ump") || s.includes("groza") ||
+        s.includes("xm8") || s.includes("famas") || s.includes("m4a1") || s.includes("desert eagle") ||
+        s.includes("scythe") || s.includes("bat") || s.includes("grenade")
+      ) return "Weapons";
+      return null; // Anything else not matching kept categories is excluded
+    }
+
+    function normalizeRarity(r) {
+      const s = String(r || "").toUpperCase();
+      if (s.includes("MYTHIC") || s.includes("ARTIFACT") || s.includes("RED")) return "MYTHIC";
+      if (s.includes("GOLD") || s.includes("ORANGE") || s.includes("LEGEND")) return "GOLD";
+      if (s.includes("EPIC") || s.includes("PURPLE")) return "EPIC";
+      if (s.includes("RARE") || s.includes("BLUE")) return "RARE";
+      if (s.includes("UNCOMMON") || s.includes("GREEN")) return "UNCOMMON";
+      return "COMMON";
+    }
+
+    async function loadLiveCatalog() {
+      const pill = document.getElementById("dbStatusPill");
+      const statusTxt = document.getElementById("loaderStatusText");
+
+      try {
+        const res = await fetch(FF_MSGPACK_URL);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const buf = await res.arrayBuffer();
+        const unzipped = pako.ungzip(new Uint8Array(buf));
+        const decoded = MessagePack.decode(unzipped);
+        const arr = Array.isArray(decoded) ? decoded : (Object.values(decoded).find((v) => Array.isArray(v)) || []);
+
+        const cleaned = [];
+        for (const it of arr) {
+          const id = String(it.itemID ?? it.id ?? "").trim();
+          const name = String(it.name ?? "").trim();
+          const rawType = String(it.type ?? "").trim();
+          if (!id || !/^\d+$/.test(id) || !name) continue;
+          if (isJunkItem(name, rawType)) continue;
+          const cat = mapToKeptCategory(rawType, name);
+          if (!cat) continue;
+          cleaned.push({ id, name, cat, rarity: normalizeRarity(it.rarity) });
+        }
+
+        if (cleaned.length === 0) throw new Error("Empty filtered DB");
+        catalogItems = cleaned;
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${catalogItems.length.toLocaleString()} CLEAN`;
+      } catch (err1) {
+        statusTxt.textContent = "Switching to Backup Catalog...";
+        try {
+          const res2 = await fetch(FF_BACKUP_JSON);
+          if (!res2.ok) throw new Error("Backup HTTP " + res2.status);
+          const json = await res2.json();
+          const cleaned2 = [];
+          for (const it of json) {
+            const id = String(it.itemID ?? it.ItemID ?? it.id ?? "").trim();
+            const name = String(it.name ?? it.Name ?? "").trim();
+            const rawType = String(it.type ?? it.Type ?? "").trim();
+            if (!id || !/^\d+$/.test(id) || !name) continue;
+            if (isJunkItem(name, rawType)) continue;
+            const cat = mapToKeptCategory(rawType, name);
+            if (!cat) continue;
+            cleaned2.push({ id, name, cat, rarity: normalizeRarity(it.rarity ?? it.Rarity) });
+          }
+          if (cleaned2.length === 0) throw new Error("Empty backup");
+          catalogItems = cleaned2;
+          pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> ${catalogItems.length.toLocaleString()} BACKUP`;
+        } catch (err2) {
+          catalogItems = OFFLINE_CATALOG;
+          pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#E6192E]"></span> ${catalogItems.length} OFFLINE`;
+        }
+      }
+
+      document.getElementById("catalogLoader").classList.add("hidden");
+      document.getElementById("bottomPager").classList.remove("hidden");
+
+      buildCategoryControls();
+      applyCatalogFilter();
+      syncAllUI();
+    }
+
+    function buildCategoryControls() {
+      const counts = {};
+      catalogItems.forEach((it) => { counts[it.cat] = (counts[it.cat] || 0) + 1; });
+
+      document.getElementById("catSelect").innerHTML = KEPT_CATEGORIES.map((c) => {
+        const cnt = c === "All" ? catalogItems.length : (counts[c] || 0);
+        return `<option value="${c}">${c} (${cnt.toLocaleString()})</option>`;
+      }).join("");
+
+      document.getElementById("catPillsBar").innerHTML = KEPT_CATEGORIES.map((c) => `
+        <button
+          onclick="setCategory('${c.replace(/'/g, "\\'")}')"
+          data-cat="${c}"
+          class="cat-pill shrink-0 px-3 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider transition ${
+            activeCat === c
+              ? "bg-[#E6192E] text-white shadow-[0_0_10px_rgba(230,25,46,0.4)]"
+              : "bg-[#070709] border border-white/10 text-zinc-400 hover:text-white"
+          }"
+        >${c}</button>
+      `).join("");
+    }
+
+    function setCategory(cat) {
+      activeCat = cat;
+      currentPage = 1;
+      document.getElementById("catSelect").value = cat;
+      document.querySelectorAll(".cat-pill").forEach((b) => {
+        const match = b.getAttribute("data-cat") === cat;
+        b.className = `cat-pill shrink-0 px-3 py-1 rounded-md font-hud text-[10px] font-bold uppercase tracking-wider transition ${
+          match
+            ? "bg-[#E6192E] text-white shadow-[0_0_10px_rgba(230,25,46,0.4)]"
+            : "bg-[#070709] border border-white/10 text-zinc-400 hover:text-white"
+        }`;
+      });
+      renderVaultHudSlots();
+      applyCatalogFilter();
+    }
+
+    function onFilterUpdate() {
+      const val = document.getElementById("searchInput").value;
+      document.getElementById("clearSearchBtn").classList.toggle("hidden", !val);
+      currentPage = 1;
+      applyCatalogFilter();
+    }
+
+    function clearSearch() {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("clearSearchBtn").classList.add("hidden");
+      currentPage = 1;
+      applyCatalogFilter();
+    }
+
+    function applyCatalogFilter() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const rar = document.getElementById("raritySelect").value;
+
+      filteredItems = catalogItems.filter((it) => {
+        if (activeCat !== "All" && it.cat !== activeCat) return false;
+        if (rar !== "ALL" && it.rarity !== rar) return false;
+        if (q && !it.name.toLowerCase().includes(q) && !it.id.includes(q)) return false;
+        return true;
+      });
+      renderCatalogGrid();
+    }
+
+    function renderCatalogGrid() {
+      const totalPages = Math.max(1, Math.ceil(filteredItems.length / PER_PAGE));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const slice = filteredItems.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE);
+      document.getElementById("catalogCountText").textContent =
+        `${activeCat.toUpperCase()} • ${filteredItems.length.toLocaleString()} ITEMS`;
+
+      const pageStr = `${currentPage} / ${totalPages}`;
+      document.getElementById("pageTop").textContent = pageStr;
+      document.getElementById("pageBot").textContent = pageStr;
+
+      const disPrev = currentPage <= 1;
+      const disNext = currentPage >= totalPages;
+      document.getElementById("prevTop").disabled = disPrev;
+      document.getElementById("prevBot").disabled = disPrev;
+      document.getElementById("nextTop").disabled = disNext;
+      document.getElementById("nextBot").disabled = disNext;
+
+      const grid = document.getElementById("catalogGrid");
+      if (!slice.length) {
+        grid.innerHTML = `
+          <div class="col-span-full py-10 bg-[#111116] border border-white/10 rounded-xl text-center space-y-2">
+            <p class="font-hud text-xs uppercase text-zinc-400">No items match your filter</p>
+            <button onclick="clearSearch(); setCategory('All');" class="px-3 py-1 rounded bg-[#E6192E] font-hud text-[10px] font-bold uppercase text-white">Reset Filters</button>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = slice.map((it) => {
+        const isEq = equipped[it.cat]?.id === it.id;
+        const safeName = it.name.replace(/"/g, "&quot;");
+        return `
+          <button
+            onclick="toggleEquipItem('${it.id}')"
+            class="item-card relative rounded-lg p-1.5 pt-2 flex flex-col items-center text-center overflow-hidden ${isEq ? "equipped" : ""}"
+          >
+            <!-- 2px Rarity Strip -->
+            <div class="absolute top-0 left-0 right-0 h-[2px] rar-${it.rarity}"></div>
+            ${isEq ? `<span class="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#E6192E] shadow-[0_0_6px_#E6192E]"></span>` : ""}
+
+            <!-- Crisp 52px Icon -->
+            <img
+              src="${ICON_CDN(it.id)}"
+              loading="lazy"
+              onerror="this.onerror=null; this.src='${FALLBACK_IMG}';"
+              alt="${safeName}"
+              class="w-[52px] h-[52px] object-contain my-0.5 drop-shadow-[0_3px_6px_rgba(0,0,0,0.8)]"
+            />
+            <div class="w-full text-[10px] font-semibold text-white truncate px-0.5 leading-tight mt-0.5">${it.name}</div>
+            <div class="w-full text-[9px] font-mono text-zinc-500 truncate">${it.cat}</div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function changePage(delta) {
+      currentPage += delta;
+      renderCatalogGrid();
+    }
+
+    function toggleEquipItem(id) {
+      const item = catalogItems.find((x) => x.id === id);
+      if (!item) return;
+
+      if (equipped[item.cat]?.id === id) {
+        delete equipped[item.cat];
+        showToast(`Unequipped ${item.name}`);
+      } else {
+        equipped[item.cat] = item;
+        showToast(`Equipped ${item.name}`);
+      }
+      syncAllUI();
+    }
+
+    function syncAllUI() {
+      renderVaultHudSlots();
+      renderOperatorVisuals();
+      renderCatalogGrid();
+      updateBadges();
+      if (currentTab === "export") renderExportSection();
+    }
+
+    /* ===========================================================
+       9. REAL-TIME 60FPS 2D CANVAS VFX ENGINE (STUDIO + VFX LAB)
+    ============================================================ */
+    let vfxParticles = [];
+    let vfxTime = 0;
+
+    function initVfxParticles() {
+      vfxParticles = [];
+      for (let i = 0; i < 42; i++) {
+        vfxParticles.push({
+          x: Math.random(),
+          y: Math.random(),
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: 0.3 + Math.random() * 0.7,
+          size: 2 + Math.random() * 5,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function resizeVfxCanvases() {
+      ["studioVfxCanvas", "vfxLabCanvas"].forEach((id) => {
+        const c = document.getElementById(id);
+        if (!c || !c.parentElement) return;
+        const w = c.parentElement.clientWidth;
+        const h = c.parentElement.clientHeight;
+        if (w > 0 && h > 0) {
+          c.width = w;
+          c.height = h;
+        }
+      });
+    }
+
+    function drawVfxFrame(canvas, dt) {
+      if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h * 0.52;
+
+      ctx.clearRect(0, 0, w, h);
+      if (activeVfx.size === 0) return;
+
+      // 1. Overdrive Steam & Frost Mist (soft billowing rising clouds)
+      if (activeVfx.has("overdrive_steam") || activeVfx.has("frost_mist")) {
+        const isFrost = activeVfx.has("frost_mist") && !activeVfx.has("overdrive_steam");
+        vfxParticles.slice(0, 16).forEach((p, idx) => {
+          const prog = (vfxTime * 0.35 + p.y) % 1;
+          const py = h * (0.9 - prog * 0.8);
+          const px = cx + Math.sin(vfxTime * 1.4 + p.phase) * (25 + prog * 45) + (idx % 2 ? 12 : -12);
+          const rad = 12 + prog * 22;
+          const alpha = Math.sin(prog * Math.PI) * 0.16;
+          ctx.fillStyle = isFrost ? `rgba(147, 197, 253, ${alpha})` : `rgba(228, 228, 231, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(px, py, rad, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 2. Crimson Dragon Aura & Phoenix Regen (rising bright glowing embers)
+      if (activeVfx.has("crimson_dragon") || activeVfx.has("phoenix_regen")) {
+        const col = activeVfx.has("phoenix_regen") && !activeVfx.has("crimson_dragon") ? "245, 158, 11" : "230, 25, 46";
+        const g = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.min(w, h) * 0.45);
+        g.addColorStop(0, `rgba(${col}, 0.25)`);
+        g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+
+        vfxParticles.slice(16, 34).forEach((p) => {
+          const prog = (vfxTime * 0.65 * p.vy + p.y) % 1;
+          const py = h * (0.95 - prog * 0.9);
+          const px = cx + Math.sin(vfxTime * 3 + p.phase) * (42 * (1 - prog * 0.4));
+          const alpha = Math.sin(prog * Math.PI) * 0.9;
+          ctx.fillStyle = `rgba(${col}, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(px, py, p.size * 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 3. Medkit Pulse (rising green/white crosses + scan ring)
+      if (activeVfx.has("medkit_pulse")) {
+        const ringY = h * (0.88 - ((vfxTime * 0.55) % 1) * 0.76);
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.75)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, ringY, 56, 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#22C55E";
+        for (let i = 0; i < 6; i++) {
+          const pr = (vfxTime * 0.5 + i * 0.17) % 1;
+          const x = cx + Math.cos(i * 1.1 + vfxTime) * 52;
+          const y = h * (0.88 - pr * 0.72);
+          ctx.globalAlpha = Math.sin(pr * Math.PI);
+          ctx.fillRect(x - 1.5, y - 5, 3, 10);
+          ctx.fillRect(x - 5, y - 1.5, 10, 3);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // 4. Nano Shield (pulsing cyan hex barrier ring)
+      if (activeVfx.has("nano_shield")) {
+        const rad = 64 + Math.sin(vfxTime * 4) * 5;
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // 5. Shockwave Jump (expanding bottom ground rings)
+      if (activeVfx.has("shockwave_jump")) {
+        for (let i = 0; i < 2; i++) {
+          const p = (vfxTime * 0.9 + i * 0.5) % 1;
+          ctx.strokeStyle = `rgba(230, 25, 46, ${1 - p})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(cx, h * 0.84, 24 + p * 95, 8 + p * 24, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // 6. Plasma Dash & Crimson Trail (horizontal high-speed laser streaks)
+      if (activeVfx.has("plasma_dash") || activeVfx.has("crimson_trail")) {
+        for (let i = 0; i < 8; i++) {
+          const px = ((vfxTime * 280 + i * 75) % (w + 90)) - 90;
+          const py = h * (0.18 + (i % 6) * 0.12);
+          ctx.fillStyle = i % 2 === 0 ? "rgba(230, 25, 46, 0.65)" : "rgba(255, 255, 255, 0.4)";
+          ctx.fillRect(px, py, 46, 2);
+        }
+      }
+
+      // 7. Red Lightning (crackling bolts)
+      if (activeVfx.has("red_lightning") && Math.sin(vfxTime * 14) > 0.25) {
+        ctx.strokeStyle = "#FF2E43";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let lx = cx + (Math.random() - 0.5) * 90;
+        let ly = 10;
+        ctx.moveTo(lx, ly);
+        for (let s = 0; s < 5; s++) {
+          lx += (Math.random() - 0.5) * 34;
+          ly += h / 5.5;
+          ctx.lineTo(lx, ly);
+        }
+        ctx.stroke();
+      }
+
+      // 8. Ember Burst (radial explosive sparks)
+      if (activeVfx.has("ember_burst")) {
+        const bp = (vfxTime * 1.1) % 1;
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2 + vfxTime * 0.5;
+          const dist = 16 + bp * 85;
+          ctx.fillStyle = `rgba(251, 146, 60, ${1 - bp})`;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(ang) * dist, cy + Math.sin(ang) * dist, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    let lastFrameTime = performance.now();
+    function vfxLoop(now) {
+      requestAnimationFrame(vfxLoop);
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+      vfxTime += dt;
+
+      if (currentTab === "studio" && lobbyMode === "both") {
+        drawVfxFrame(document.getElementById("studioVfxCanvas"), dt);
+      } else if (currentTab === "vfx") {
+        drawVfxFrame(document.getElementById("vfxLabCanvas"), dt);
+      }
+    }
+
+    function renderVfxLabUI() {
+      const container = document.getElementById("vfxGroupsContainer");
+      container.innerHTML = VFX_GROUPS.map((grp) => `
+        <div class="bg-[#111116] border border-white/10 rounded-xl p-3 space-y-2">
+          <div class="font-hud text-xs font-bold uppercase tracking-wider text-zinc-300">${grp.group}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            ${grp.items.map((v) => {
+              const on = activeVfx.has(v.id);
+              return `
+                <button
+                  onclick="toggleVfx('${v.id}')"
+                  class="p-2.5 rounded-lg text-left border transition flex flex-col justify-between gap-1.5 ${
+                    on
+                      ? "bg-[#E6192E]/15 border-[#E6192E] shadow-[0_0_12px_rgba(230,25,46,0.25)]"
+                      : "bg-[#070709] border-white/10 hover:border-white/25"
+                  }"
+                >
+                  <div class="flex items-center justify-between w-full gap-1">
+                    <span class="flex items-center gap-1.5 font-hud text-[11px] font-bold uppercase text-white truncate">
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background:${v.color}; box-shadow:0 0 6px ${v.color};"></span>
+                      ${v.name}
+                    </span>
+                    <span class="px-1.5 py-0.5 rounded font-hud text-[9px] font-bold ${on ? "bg-[#E6192E] text-white" : "bg-white/10 text-zinc-400"}">
+                      ${on ? "ON" : "OFF"}
+                    </span>
+                  </div>
+                  <p class="text-[10px] text-zinc-400 leading-snug">${v.desc}</p>
+                </button>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      const pills = document.getElementById("activeVfxPills");
+      const activeArr = ALL_VFX.filter((v) => activeVfx.has(v.id));
+      pills.innerHTML = activeArr.length
+        ? activeArr.map((v) => `<span class="px-2 py-0.5 rounded bg-black/80 border border-[#E6192E]/60 font-hud text-[9px] font-bold uppercase text-white">${v.name}</span>`).join("")
+        : `<span class="px-2 py-0.5 rounded bg-black/70 border border-white/10 font-hud text-[9px] uppercase text-zinc-500">Tap any effect to preview</span>`;
+    }
+
+    function toggleVfx(id) {
+      if (activeVfx.has(id)) {
+        activeVfx.delete(id);
+      } else {
+        activeVfx.add(id);
+      }
+      renderVfxLabUI();
+      updateBadges();
+    }
+
+    function clearAllVfx() {
+      activeVfx.clear();
+      renderVfxLabUI();
+      updateBadges();
+      showToast("Cleared all VFX");
+    }
+
+    /* ===========================================================
+       10. GLOO WALL MAKER (REAL 512x512 PNG GENERATOR)
+    ============================================================ */
+    function drawGlooPreset(ctx, S, preset) {
+      ctx.clearRect(0, 0, S, S);
+      if (preset === "dragon") {
+        const g = ctx.createRadialGradient(S * 0.5, S * 0.45, 20, S * 0.5, S * 0.5, S * 0.72);
+        g.addColorStop(0, "#7F0B1B");
+        g.addColorStop(0.55, "#1A050A");
+        g.addColorStop(1, "#070709");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, S, S);
+
+        // Tactical Crimson Dragon Crest Geometry
+        ctx.strokeStyle = "#E6192E";
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(S * 0.5, S * 0.14);
+        ctx.lineTo(S * 0.78, S * 0.48);
+        ctx.lineTo(S * 0.5, S * 0.86);
+        ctx.lineTo(S * 0.22, S * 0.48);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(230,25,46,0.22)";
+        ctx.fill();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 44px "Chakra Petch", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText("CRIMSON", S * 0.5, S * 0.51);
+        ctx.fillStyle = "#E6192E";
+        ctx.font = `700 20px "Chakra Petch", sans-serif`;
+        ctx.fillText("DRAGON SHIELD", S * 0.5, S * 0.58);
+      } else if (preset === "cyber") {
+        ctx.fillStyle = "#09090E";
+        ctx.fillRect(0, 0, S, S);
+        ctx.strokeStyle = "rgba(230,25,46,0.28)";
+        ctx.lineWidth = 3;
+        for (let i = 0; i <= S; i += 32) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, S); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(S, i); ctx.stroke();
+        }
+        ctx.fillStyle = "#E6192E";
+        ctx.fillRect(0, S * 0.44, S, S * 0.12);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 38px "Chakra Petch", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText("OBSIDIAN // 09", S * 0.5, S * 0.525);
+      } else {
+        const g = ctx.createLinearGradient(0, 0, 0, S);
+        g.addColorStop(0, "#F5F5F7");
+        g.addColorStop(1, "#C9CDD6");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, S, S);
+
+        ctx.fillStyle = "#070709";
+        ctx.beginPath();
+        ctx.moveTo(0, S * 0.68);
+        ctx.lineTo(S, S * 0.42);
+        ctx.lineTo(S, S);
+        ctx.lineTo(0, S);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#E6192E";
+        ctx.fillRect(S * 0.08, S * 0.46, S * 0.84, 12);
+        ctx.fillStyle = "#070709";
+        ctx.font = `700 44px "Chakra Petch", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText("STEALTH", S * 0.5, S * 0.36);
+      }
+    }
+
+    function drawGlooFrameOverlay(ctx, S) {
+      if (gloo.frame === "crimson") {
+        ctx.strokeStyle = "#E6192E";
+        ctx.lineWidth = 18;
+        ctx.strokeRect(9, 9, S - 18, S - 18);
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(24, 24, S - 48, S - 48);
+      } else if (gloo.frame === "obsidian") {
+        ctx.strokeStyle = "#181822";
+        ctx.lineWidth = 24;
+        ctx.strokeRect(12, 12, S - 24, S - 24);
+        ctx.strokeStyle = "rgba(255,255,255,0.25)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(28, 28, S - 56, S - 56);
+      } else if (gloo.frame === "white") {
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 14;
+        ctx.strokeRect(7, 7, S - 14, S - 14);
+      } else if (gloo.frame === "dragon") {
+        ctx.strokeStyle = "#F59E0B";
+        ctx.lineWidth = 14;
+        ctx.strokeRect(7, 7, S - 14, S - 14);
+        ctx.strokeStyle = "#E6192E";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(22, 22, S - 44, S - 44);
+      }
+
+      // Optional Energy Sparks Overlay
+      if (gloo.sparks) {
+        for (let i = 0; i < 36; i++) {
+          const sx = ((i * 97) % (S - 40)) + 20;
+          const sy = ((i * 131) % (S - 40)) + 20;
+          const r = (i % 3) + 2;
+          ctx.fillStyle = i % 3 === 0 ? "rgba(255,255,255,0.85)" : "rgba(230,25,46,0.9)";
+          ctx.beginPath();
+          ctx.arc(sx, sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    function renderGlooWall() {
+      const master = document.getElementById("glooMasterCanvas");
+      const preview = document.getElementById("glooPreviewCanvas");
+      const ctx = master.getContext("2d");
+      const S = 512;
+
+      const zoom = parseFloat(document.getElementById("rngGlooZoom").value);
+      const panX = parseFloat(document.getElementById("rngGlooPanX").value);
+      const panY = parseFloat(document.getElementById("rngGlooPanY").value);
+
+      document.getElementById("lblGlooZoom").textContent = zoom.toFixed(2) + "x";
+      document.getElementById("lblGlooPanX").textContent = panX + "%";
+      document.getElementById("lblGlooPanY").textContent = panY + "%";
+
+      ctx.fillStyle = "#070709";
+      ctx.fillRect(0, 0, S, S);
+
+      if (gloo.img) {
+        const baseScale = Math.max(S / gloo.img.width, S / gloo.img.height);
+        const dw = gloo.img.width * baseScale * zoom;
+        const dh = gloo.img.height * baseScale * zoom;
+        const ox = (S - dw) / 2 + (panX / 100) * (S * 0.5);
+        const oy = (S - dh) / 2 + (panY / 100) * (S * 0.5);
+        ctx.drawImage(gloo.img, ox, oy, dw, dh);
+      } else {
+        ctx.save();
+        ctx.translate(S / 2 + (panX / 100) * 110, S / 2 + (panY / 100) * 110);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-S / 2, -S / 2);
+        drawGlooPreset(ctx, S, gloo.preset);
+        ctx.restore();
+      }
+
+      drawGlooFrameOverlay(ctx, S);
+
+      // Copy master 512x512 directly onto live curved-shield preview
+      const pCtx = preview.getContext("2d");
+      pCtx.clearRect(0, 0, S, S);
+      pCtx.drawImage(master, 0, 0);
+    }
+
+    function onGlooUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          gloo.img = img;
+          gloo.label = file.name.slice(0, 22);
+          document.getElementById("glooSourceLabel").textContent = gloo.label;
+          document.querySelectorAll(".gp-btn").forEach((b) => {
+            b.className = "gp-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 font-hud text-[10px] font-bold uppercase text-zinc-300 hover:text-white transition";
+          });
+          renderGlooWall();
+          showToast("Image loaded into Gloo Wall Maker!");
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function setGlooPreset(p) {
+      gloo.preset = p;
+      gloo.img = null;
+      gloo.label = p === "dragon" ? "Crimson Dragon" : p === "cyber" ? "Obsidian Cyber" : "White Stealth";
+      document.getElementById("glooSourceLabel").textContent = gloo.label;
+      document.querySelectorAll(".gp-btn").forEach((b) => {
+        const on = b.getAttribute("data-preset") === p;
+        b.className = on
+          ? "gp-btn py-2 px-2 rounded-lg bg-[#E6192E]/20 border border-[#E6192E] font-hud text-[10px] font-bold uppercase text-white transition"
+          : "gp-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 font-hud text-[10px] font-bold uppercase text-zinc-300 hover:text-white transition";
+      });
+      renderGlooWall();
+    }
+
+    function setGlooFrame(f) {
+      gloo.frame = f;
+      document.querySelectorAll(".gf-btn").forEach((b) => {
+        const on = b.getAttribute("data-frame") === f;
+        b.className = on
+          ? "gf-btn py-2 px-2 rounded-lg bg-[#E6192E] text-white font-hud text-[10px] font-bold uppercase transition"
+          : "gf-btn py-2 px-2 rounded-lg bg-[#070709] border border-white/10 text-zinc-300 font-hud text-[10px] font-bold uppercase transition";
+      });
+      renderGlooWall();
+    }
+
+    function toggleGlooSparks() {
+      gloo.sparks = !gloo.sparks;
+      const badge = document.getElementById("glooSparksBadge");
+      badge.textContent = gloo.sparks ? "ON" : "OFF";
+      badge.className = gloo.sparks
+        ? "px-3 py-1 rounded bg-[#E6192E] font-hud text-[10px] font-bold uppercase text-white"
+        : "px-3 py-1 rounded bg-white/10 font-hud text-[10px] font-bold uppercase text-zinc-400";
+      renderGlooWall();
+    }
+
+    function resetGlooTransform() {
+      document.getElementById("rngGlooZoom").value = "1";
+      document.getElementById("rngGlooPanX").value = "0";
+      document.getElementById("rngGlooPanY").value = "0";
+      renderGlooWall();
+    }
+
+    function downloadGlooPNG() {
+      renderGlooWall();
+      const dataUrl = document.getElementById("glooMasterCanvas").toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = `custom_gloo_wall_512x512.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast("Downloaded 512×512 PNG Gloo Wall!");
+    }
+
+    function attachGlooToExport() {
+      renderGlooWall();
+      gloo.bakedDataUrl = document.getElementById("glooMasterCanvas").toDataURL("image/png");
+      gloo.attachedToZip = true;
+      updateBadges();
+      showToast("Custom 512×512 Gloo Wall attached to Export ZIP!");
+    }
+
+    /* ===========================================================
+       11. SMART STYLIST (100% BUILT-IN ZERO-KEY ENGINE)
+    ============================================================ */
+    const STYLIST_KB = [
+      {
+        keys: ["red", "black", "crimson", "pro", "cobra", "criminal"],
+        title: "Crimson Pro Dominance Combo",
+        summary: "High-contrast Red & Obsidian esports setup built for maximum tournament intimidation and clean headshot visibility.",
+        recs: [
+          { name: "Red Criminal / Cobra Rage", kw: "Cobra", cat: "Bundles", note: "Mythic red-black silhouette" },
+          { name: "Black Turtleneck + Red Angelic", kw: "Angelic", cat: "Bottoms", note: "Clean pro freestyle pants" },
+          { name: "Predatory Cobra MP40", kw: "MP40", cat: "Weapons", note: "Stats: Damage++ | Rate of Fire+ | Reload-" },
+          { name: "Flaming Crimson Fist", kw: "Fist", cat: "Fists", note: "Glowing red melee aura" }
+        ]
+      },
+      {
+        keys: ["rush", "aggressive", "shotgun", "m1887", "mp40", "fast"],
+        title: "Aggressive Rusher Loadout",
+        summary: "Lightweight dark street wear paired with top close-range burst damage skins and Shockwave Jump VFX.",
+        recs: [
+          { name: "Tropical Parrot / One Punch M1887", kw: "M1887", cat: "Weapons", note: "Stats: Damage+ | Accuracy+ | Reload++" },
+          { name: "Street Boy / Jazz Street Drip", kw: "Street", cat: "Tops", note: "Compact hitbox feel for fast gloo walls" },
+          { name: "Crimson High-Top Sneakers", kw: "Shoe", cat: "Shoes", note: "Clean movement aesthetic" },
+          { name: "McLaren / Sports Car Skin", kw: "McLaren", cat: "Vehicle Skins", note: "Fast rotation flex" }
+        ]
+      },
+      {
+        keys: ["og", "rare", "flex", "sakura", "hip hop", "season"],
+        title: "OG Season 1–2 Rare Flex",
+        summary: "Iconic vintage Free Fire lobby flex featuring original Elite Pass outfits, classic emotes, and Heroic banners.",
+        recs: [
+          { name: "Hip Hop / Sakura Bundle", kw: "Sakura", cat: "Bundles", note: "Season 1 & 2 legendary status" },
+          { name: "Old Man Beard + Heroic Shirt", kw: "Beard", cat: "Heads & Masks", note: "Classic veteran head combo" },
+          { name: "FFWC Throne / Pirate's Flag", kw: "Throne", cat: "Emotes", note: "Top lobby flex emotes" },
+          { name: "Heroic / Grandmaster Banner", kw: "Heroic", cat: "Banners", note: "Clean profile flex" }
+        ]
+      },
+      {
+        keys: ["evo", "gun", "weapon", "stat", "ak", "scar", "headshot", "draco"],
+        title: "Top Evo Gun Meta & Headshot Stats",
+        summary: "Ranked breakdown of the highest-performing Evo weapon skins for drag-headshots and armor penetration.",
+        recs: [
+          { name: "Blue Flame Draco AK", kw: "Draco", cat: "Weapons", note: "Damage+ | Rate of Fire++ | Best AR drag" },
+          { name: "Predatory Cobra MP40", kw: "MP40", cat: "Weapons", note: "Damage++ | Rate of Fire+ | Melts vests" },
+          { name: "Megalodon Alpha SCAR", kw: "SCAR", cat: "Weapons", note: "Damage+ | Rate of Fire++ | Extra vest dmg" },
+          { name: "Cobra Strike Gloo Wall", kw: "Gloo", cat: "Gloo Walls", note: "Wide tactical cover profile" }
+        ]
+      },
+      {
+        keys: ["white", "stealth", "angelic", "clean", "snow", "arctic"],
+        title: "White Stealth & Angelic Drip",
+        summary: "Crisp pure-white and ice-blue tactical outfit with minimalist boots and Frost Mist VFX.",
+        recs: [
+          { name: "Arctic Blue / White Shadow", kw: "White", cat: "Bundles", note: "Sharp high-visibility white aesthetic" },
+          { name: "Blue Angelic Pants", kw: "Angelic", cat: "Bottoms", note: "Glowing neon wing stripes" },
+          { name: "White Angelic Boots", kw: "Boots", cat: "Shoes", note: "Clean high-top finish" },
+          { name: "Cyber Surfboard", kw: "Surfboard", cat: "Surfboards", note: "Sleek drop trail" }
+        ]
+      }
+    ];
+
+    function appendStylistMsg(role, html) {
+      const feed = document.getElementById("stylistFeed");
+      const div = document.createElement("div");
+      if (role === "user") {
+        div.className = "flex justify-end";
+        div.innerHTML = `<div class="bg-[#E6192E] text-white rounded-xl rounded-tr-none px-3 py-2 text-xs font-medium max-w-[85%] shadow">${html}</div>`;
+      } else {
+        div.className = "flex gap-2.5 items-start";
+        div.innerHTML = `
+          <div class="w-6 h-6 rounded bg-[#E6192E] text-white font-hud font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">CM</div>
+          <div class="bg-[#181821] border border-white/10 rounded-xl rounded-tl-none p-3 text-xs text-zinc-200 space-y-2 max-w-[92%]">${html}</div>
+        `;
+      }
+      feed.appendChild(div);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function searchFromStylist(keyword, cat) {
+      switchTab("studio");
+      const validCat = KEPT_CATEGORIES.includes(cat) ? cat : "All";
+      setCategory(validCat);
+      document.getElementById("searchInput").value = keyword;
+      document.getElementById("clearSearchBtn").classList.remove("hidden");
+      currentPage = 1;
+      applyCatalogFilter();
+      showToast(`Filtered Studio: "${keyword}"`);
+    }
+
+    function askStylist(query) {
+      const clean = query.trim();
+      if (!clean) return;
+      appendStylistMsg("user", clean.replace(/</g, "&lt;").replace(/>/g, "&gt;"));
+
+      const lower = clean.toLowerCase();
+      let matched = STYLIST_KB.find((entry) => entry.keys.some((k) => lower.includes(k)));
+
+      if (!matched) {
+        // Dynamic live catalog search fallback if user typed a specific skin/item keyword
+        const hits = catalogItems.filter((it) => it.name.toLowerCase().includes(lower)).slice(0, 4);
+        if (hits.length > 0) {
+          matched = {
+            title: `Live Catalog Matches for "${clean}"`,
+            summary: `Found ${hits.length} matching items directly in your filtered FF Catalog.`,
+            recs: hits.map((h) => ({ name: h.name, kw: h.name.split(" ")[0], cat: h.cat, note: `${h.cat} • ${h.rarity} • #${h.id}` }))
+          };
+        } else {
+          matched = STYLIST_KB[0];
+        }
+      }
+
+      const cardsHtml = matched.recs.map((r) => `
+        <div class="p-2 rounded-lg bg-[#070709] border border-white/10 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-semibold text-white text-[11px] truncate">${r.name}</div>
+            <div class="text-[10px] text-zinc-400 leading-snug">${r.note}</div>
+          </div>
+          <button
+            onclick="searchFromStylist('${r.kw.replace(/'/g, "\\'")}', '${r.cat.replace(/'/g, "\\'")}')"
+            class="shrink-0 px-2.5 py-1.5 rounded bg-[#E6192E] hover:bg-red-600 text-white font-hud text-[10px] font-bold uppercase tracking-wider transition"
+          >
+            Search in Studio
+          </button>
+        </div>
+      `).join("");
+
+      appendStylistMsg("bot", `
+        <div class="font-hud text-xs font-bold uppercase tracking-wider text-white">${matched.title}</div>
+        <p class="text-zinc-300 leading-relaxed">${matched.summary}</p>
+        <div class="space-y-1.5 pt-1">${cardsHtml}</div>
+      `);
+    }
+
+    function onStylistSubmit(e) {
+      e.preventDefault();
+      const inp = document.getElementById("stylistInput");
+      const q = inp.value.trim();
+      if (!q) return;
+      inp.value = "";
+      askStylist(q);
+    }
+
+    /* ===========================================================
+       12. EXPORT & READY PACKS (ANDROID/iOS + JSZIP BUILDER)
+    ============================================================ */
+    function renderReadyPacks() {
+      document.getElementById("readyPacksGrid").innerHTML = READY_PACKS.map((p) => {
+        const isConfigured = p.url && p.url !== "#";
+        return `
+          <div class="p-2.5 rounded-lg bg-[#070709] border border-white/10 flex flex-col justify-between gap-2">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-hud text-xs font-bold uppercase text-white truncate">${p.title}</span>
+                <span class="px-1.5 py-0.5 rounded bg-[#E6192E] text-white font-hud text-[9px] font-bold shrink-0">${p.tag}</span>
+              </div>
+              <div class="text-[10px] font-mono text-zinc-500 mt-0.5">${p.category} • ${p.size}</div>
+              <p class="text-[11px] text-zinc-400 mt-1 leading-snug">${p.desc}</p>
+            </div>
+            <button
+              onclick="openReadyPack('${p.id}')"
+              class="w-full py-2 rounded-lg font-hud text-[11px] font-bold uppercase tracking-wider transition ${
+                isConfigured
+                  ? "bg-white text-[#070709] hover:bg-zinc-200"
+                  : "bg-white/10 hover:bg-[#E6192E] text-white"
+              }"
+            >
+              ${isConfigured ? "Download Pack ↗" : "Add Your Link in READY_PACKS"}
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openReadyPack(id) {
+      const pack = READY_PACKS.find((p) => p.id === id);
+      if (!pack) return;
+      if (pack.url && pack.url !== "#") {
+        window.open(pack.url, "_blank", "noopener,noreferrer");
+      } else {
+        showToast("Edit READY_PACKS at top of index.html to paste your MediaFire/GitHub link");
+      }
+    }
+
+    function renderExportSection() {
+      renderReadyPacks();
+
+      // 4-Card Platform Selector
+      document.getElementById("platformGrid").innerHTML = PLATFORMS.map((p) => {
+        const on = selectedPlatform === p.id;
+        return `
+          <button onclick="setExportPlatform('${p.id}')" class="p-2.5 rounded-lg text-left border transition flex flex-col gap-1 ${
+            on ? "bg-[#E6192E]/15 border-[#E6192E] shadow-[0_0_12px_rgba(230,25,46,0.22)]" : "bg-[#070709] border-white/10 hover:border-white/25"
+          }">
+            <div class="flex items-center justify-between w-full">
+              <span class="font-hud text-xs font-bold uppercase text-white">${p.title}</span>
+              <span class="px-1.5 py-0.5 rounded font-hud text-[9px] font-bold ${on ? "bg-[#E6192E] text-white" : "bg-white/10 text-zinc-400"}">${p.badge}</span>
+            </div>
+            <div class="text-[9px] font-mono text-zinc-500 truncate w-full">${p.path}</div>
+          </button>
+        `;
+      }).join("");
+
+      const plat = PLATFORMS.find((p) => p.id === selectedPlatform) || PLATFORMS[0];
+      document.getElementById("exportTargetPath").textContent = plat.path;
+
+      // Optimization Switches
+      document.getElementById("optTogglesGrid").innerHTML = OPT_TOGGLES.map((t) => {
+        const on = optConfig[t.key];
+        return `
+          <div onclick="toggleOpt('${t.key}')" class="p-2.5 rounded-lg bg-[#070709] border cursor-pointer transition flex items-center justify-between gap-2 ${
+            on ? "border-[#E6192E]/70" : "border-white/10"
+          }">
+            <div class="min-w-0">
+              <div class="font-hud text-[11px] font-bold uppercase text-white truncate">${t.label}</div>
+              <div class="text-[10px] text-zinc-500 truncate">${t.sub}</div>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded font-hud text-[10px] font-bold ${on ? "bg-[#E6192E] text-white" : "bg-white/10 text-zinc-400"}">
+              ${on ? "ON" : "OFF"}
+            </span>
+          </div>
+        `;
+      }).join("");
+
+      // Manifest Summary
+      const eqArr = Object.values(equipped);
+      document.getElementById("exportCountsSummary").textContent =
+        `${eqArr.length} items • ${activeVfx.size} VFX${gloo.attachedToZip ? " • +Gloo PNG" : ""}`;
+
+      const listEl = document.getElementById("exportEquippedList");
+      if (eqArr.length === 0 && !gloo.attachedToZip) {
+        listEl.innerHTML = `<span class="text-[11px] text-zinc-500">No items equipped yet — tap items in Studio or attach your Gloo Wall.</span>`;
+      } else {
+        listEl.innerHTML = eqArr.map((it) => `
+          <span class="px-2 py-1 rounded bg-[#111116] border border-white/10 text-[10px] text-white flex items-center gap-1.5">
+            <span class="text-[#E6192E] font-hud uppercase text-[9px] font-bold">${it.cat}</span>
+            <span class="truncate max-w-[120px]">${it.name}</span>
+          </span>
+        `).join("") + (gloo.attachedToZip
+          ? `<span class="px-2 py-1 rounded bg-[#E6192E]/20 border border-[#E6192E] text-[10px] font-hud font-bold uppercase text-white">512×512 Gloo Wall PNG</span>`
+          : "");
+      }
+    }
+
+    function setExportPlatform(id) {
+      selectedPlatform = id;
+      renderExportSection();
+    }
+
+    function toggleOpt(key) {
+      optConfig[key] = !optConfig[key];
+      renderExportSection();
+    }
+
+    function onBaseFileSelected(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        localBaseFile = { name: file.name, bytes: new Uint8Array(ev.target.result) };
+        document.getElementById("baseFileStatus").textContent = `Loaded: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        showToast(`Base file "${file.name}" ready for ZIP`);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function generateExportZip() {
+      const btn = document.getElementById("btnBuildZip");
+      btn.disabled = true;
+      btn.textContent = "BUILDING ZIP PACK...";
+
+      try {
+        const plat = PLATFORMS.find((p) => p.id === selectedPlatform) || PLATFORMS[0];
+        const zip = new JSZip();
+        const folder = zip.folder(plat.path);
+
+        // 1. loadout_config.json
+        folder.file("loadout_config.json", JSON.stringify({
+          brand: "CRIMSON MODS",
+          generatedAt: new Date().toISOString(),
+          operator: baseChar,
+          platform: plat.title,
+          equippedCount: Object.keys(equipped).length,
+          equipped
+        }, null, 2));
+
+        // 2. vfx_effects.json
+        const vfxSelected = ALL_VFX.filter((v) => activeVfx.has(v.id));
+        folder.file("vfx_effects.json", JSON.stringify({
+          enabled: optConfig.smoothVfx,
+          count: vfxSelected.length,
+          effects: vfxSelected
+        }, null, 2));
+
+        // 3. platform_optimization.json
+        folder.file("platform_optimization.json", JSON.stringify({
+          platformId: plat.id,
+          targetPath: plat.path,
+          optimization: optConfig
+        }, null, 2));
+
+        // 4. Optional Baked 512x512 Gloo Wall PNG
+        if (gloo.attachedToZip && gloo.bakedDataUrl) {
+          const base64 = gloo.bakedDataUrl.split(",")[1];
+          folder.file("custom_gloo_wall_512x512.png", base64, { base64: true });
+        }
+
+        // 5. Optional Way 2 Local Base File
+        if (localBaseFile && localBaseFile.bytes) {
+          folder.file(localBaseFile.name, localBaseFile.bytes);
+        }
+
+        // 6. Install Instructions
+        zip.file("README_CRIMSON_MODS.txt",
+          `CRIMSON MODS // PRO 2D EXPORT PACK\n` +
+          `===================================\n` +
+          `Target: ${plat.title}\n` +
+          `Path: ${plat.path}\n` +
+          `Operator: ${baseChar}\n` +
+          `Items: ${Object.keys(equipped).length} | VFX: ${vfxSelected.length} | Custom Gloo Wall: ${gloo.attachedToZip ? "Included" : "No"}\n\n` +
+          `Disclaimer: Unofficial client-side fan tool. Always test on guest accounts only.`
+        );
+
+        const blob = await zip.generateAsync({ type: "blob" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `CRIMSON_MODS_${plat.id.toUpperCase()}_${Date.now()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        showToast(`Downloaded ZIP for ${plat.title}!`);
+      } catch (err) {
+        showToast("Failed to build ZIP pack");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Generate & Download ZIP";
+      }
+    }
+
+    /* ===========================================================
+       13. BOOTSTRAP
+    ============================================================ */
+    window.addEventListener("resize", resizeVfxCanvases);
+
+    window.onload = function () {
+      initVfxParticles();
+      renderOperatorVisuals();
+      renderVaultHudSlots();
+      renderVfxLabUI();
+      renderGlooWall();
+      renderExportSection();
+      updateBadges();
+      resizeVfxCanvases();
+      loadLiveCatalog();
+      requestAnimationFrame(vfxLoop);
+    };
+  </script>
+</body>
+</html>
