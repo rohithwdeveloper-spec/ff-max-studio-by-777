@@ -1,0 +1,47 @@
+name: Auto OB Glitch Builder
+
+on:
+  push:
+    paths:
+      - "ob-input/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-glitch-packs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: Set Up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Parse Codes & Compile Glitch ZIPs
+        run: python scripts/auto_ob_bot.py
+
+      - name: Publish Direct Download Links to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ls dist_packs/*.zip 1> /dev/null 2>&1; then
+            gh release view ob-latest >/dev/null 2>&1 || gh release create ob-latest --title "Crimson Mods Latest OB Packs" --notes "Auto-built glitch packs for Crimson Mods"
+            gh release upload ob-latest dist_packs/*.zip --clobber
+          else
+            echo "No ZIPs generated this run."
+          fi
+
+      - name: Save Updated packs.json & Build Report
+        run: |
+          git config user.name "Crimson Auto Bot"
+          git config user.email "bot@crimsonmods.local"
+          git add public/packs.json public/build_report.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Auto Glitch Build: updated packs.json"
+            git pull --rebase origin main
+            git push origin main
+          fi
